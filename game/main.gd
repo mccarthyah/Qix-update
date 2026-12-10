@@ -9,7 +9,7 @@ const Native = preload("res://game/native.gd")
 const SOUNDS := {
 	"start": preload("res://assets/audio/start.wav"), "claim": preload("res://assets/audio/claim.wav"),
 	"draw": preload("res://assets/audio/draw.wav"), "clear": preload("res://assets/audio/clear.wav"),
-	"loss": preload("res://assets/audio/loss.wav"), "stall": preload("res://assets/audio/stall.wav"),
+	"loss": preload("res://assets/audio/loss.wav"),
 	"pluck": preload("res://assets/audio/pluck.wav"), "weave": preload("res://assets/audio/weave.wav")
 }
 const WEB_DIRS := {"up": Vector2i.UP, "down": Vector2i.DOWN, "left": Vector2i.LEFT, "right": Vector2i.RIGHT}
@@ -83,7 +83,7 @@ func _changed() -> void:
 		profile.save()
 	last_edges = maxi(0, run.trail.size() - 1)
 	var snapshot := {"mode": mode, "state": run.state, "score": run.score, "best": profile.best[mode], "level": run.level,
-		"banks": run.banks, "edges": last_edges, "lives": run.lives, "coverage": run.coverage_tenths() / 10.0 if run.is_duel() else run.coverage(), "elapsed": floori(run.elapsed),
+		"banks": run.banks, "edges": last_edges, "lives": run.lives, "coverage": run.coverage_tenths() / 10.0 if run.is_auto_drive() else run.coverage(), "elapsed": floori(run.elapsed),
 		"reason": run.loss_reason, "chase": field.chase, "muted": profile.muted, "records": profile.records[mode]}
 	if client != null: client.sync(JSON.stringify(snapshot))
 	elif ui != null: ui.sync(snapshot)
@@ -91,7 +91,7 @@ func _changed() -> void:
 func _sound(cue: String) -> void:
 	if profile.muted: return
 	speaker.pitch_scale = 1.0 + minf(.75, run.trail.size() * .008) if cue == "pluck" else 1.0
-	speaker.stream = SOUNDS["weave" if run.is_duel() and cue == "claim" else cue]
+	speaker.stream = SOUNDS["weave" if run.is_auto_drive() and cue == "claim" else cue]
 	speaker.play()
 
 func _physics_process(delta: float) -> void:
@@ -117,7 +117,7 @@ func _reset_keys() -> void:
 
 # Resolve a chase input at key-down, NOT every tick: holding Left in Free
 # Trace turns once and travels straight until released. Changing lenses does
-# not change a held world direction or consume an already queued duel turn.
+# not change a held world direction or consume an already queued turn.
 func _hold_axis(axis: Vector2i) -> void:
 	if held_axis == axis: return
 	held_axis = axis

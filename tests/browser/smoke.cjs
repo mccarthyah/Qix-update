@@ -125,7 +125,7 @@ async function main() {
     }
     // No synthetic game ticks or bridge callbacks. These taps end well before
     // the next turn; the exported model has to keep moving on its own.
-    async function duelCut(p, tapDirection, startInChase) {
+    async function wakeCut(p, tapDirection, startInChase) {
       await tapDirection(startInChase ? "ArrowLeft" : "ArrowUp");
       let depth = await reachLength(p, 3);
       if (!startInChase) {
@@ -146,7 +146,7 @@ async function main() {
       assert.equal(
         await p.locator("#level").innerText(),
         "01",
-        "One duel bank",
+        "One Wake Run bank",
       );
       assert.equal(await p.locator("#status").innerText(), "ON RAIL");
       return points;
@@ -216,8 +216,11 @@ async function main() {
     assert.equal(await page.locator("#status").innerText(), "STANDBY");
     assert.equal(await page.locator("body").getAttribute("data-mode"), "wake");
     await view(page, false);
-    assert.match(await page.locator("#field-key").innerText(), /Ripple/);
-    assert.match(await page.locator("#field-key").innerText(), /Sparks/);
+    assert.deepEqual(
+      await page.locator("#field-key dt > span:last-child:visible").allTextContents(),
+      ["Shuttle", "Ripple", "Sparks", "Wake", "Weave"],
+      "Wake Run lists one rider and only the field and rim enemies",
+    );
     await screenshot(page, "cabinet.png");
     await page.getByRole("button", { name: "Chase cam", exact: true }).click();
     await view(page, true);
@@ -227,11 +230,11 @@ async function main() {
     await page
       .getByRole("button", { name: "How to play", exact: true })
       .click();
-    assert.match(await page.getByRole("dialog").innerText(), /Wake Duel/);
+    assert.match(await page.getByRole("dialog").innerText(), /bank the area without the ripple/i);
     await page.getByRole("button", { name: "Got it" }).click();
     await page.locator("#primary").click();
     await state(page, "playing");
-    const points = await duelCut(page, (key) => page.keyboard.press(key), false);
+    const points = await wakeCut(page, (key) => page.keyboard.press(key), false);
     await page.keyboard.press("p");
     assert.equal(await page.locator("#status").innerText(), "PAUSED");
     const clock = await page.locator("#timer").textContent();
@@ -314,13 +317,13 @@ async function main() {
     assert.equal(
       await page.locator("body").getAttribute("data-mode"),
       "wake",
-      "Cancelled switch resumes the same duel",
+      "Cancelled switch resumes the same run",
     );
     await changeMode(page, "trace", true);
     assert.equal(
       Number(await page.locator("#best").textContent()),
       0,
-      "No duel scores in Free Trace",
+      "No Wake Run scores in Free Trace",
     );
     await page
       .getByRole("button", { name: "How to play", exact: true })
@@ -343,7 +346,7 @@ async function main() {
     assert.equal(
       Number(await page.locator("#best").textContent()),
       points,
-      "Switching restores the duel ledger",
+      "Switching restores the Wake Run ledger",
     );
     // Both prior selections exist in the async filesystem at different times.
     // Observe the outgoing record and then the *new* selection, never an old
@@ -410,7 +413,7 @@ async function main() {
     await screenshot(touch, "touch-chase.png");
     await touch.locator("#primary").tap();
     await state(touch, "playing");
-    await duelCut(touch, (key) => touch.locator(`[data-key="${key}"]`).tap(), true);
+    await wakeCut(touch, (key) => touch.locator(`[data-key="${key}"]`).tap(), true);
     assert.equal(
       await touch.locator(".held").count(),
       0,
@@ -445,7 +448,7 @@ async function main() {
     await mobile.close();
     assert.deepEqual(errors, [], "No script or renderer errors");
     console.log(
-      "Touch: chase-camera turns banked with one finger in Wake Duel and two in Free Trace. Real single-thread Godot web export OK.",
+      "Touch: chase-camera turns banked with one finger in Wake Run and two in Free Trace. Real single-thread Godot web export OK.",
     );
   } catch (error) {
     // Keep a useful failure in the Actions check itself without retaining any

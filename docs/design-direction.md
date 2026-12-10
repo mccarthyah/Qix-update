@@ -1,37 +1,29 @@
 # Independent design brief — bank the wake
 
-**Behavioral brief · 2026-12-10.** Implemented as the **Wake Duel** playtest, alongside the original **Free Trace** control mode. *Wakewright* is the cabinet's working title for the experiment; a permanent name and any clearance decision are still open. [Play](https://mccarthyah.github.io/Qix-update/) · [Controls and checks](../README.md) · [Asset register](asset-provenance.md)
+**Behavioral brief · 2026-12-10.** Implemented as the **Wake Run** playtest, alongside the original **Free Trace** control mode. *Wakewright* is the cabinet's working title for the experiment; a permanent name and any clearance decision are still open. [Play](https://mccarthyah.github.io/Qix-update/) · [Controls and checks](../README.md) · [Asset register](asset-provenance.md)
 
 ## The hook
 
 **Your trail is an obstacle until you bring it home. Then it becomes the road.**
 
-Pilot a little shuttle that moves continuously over a field. Leave your safe rail, steer around a rival, and latch onto a different point on your rail. The newly enclosed ground changes ownership, and its perimeter becomes part of your route for the next pass. Short cuts are easy to bank; a long cut wins more ground but leaves a longer wall to avoid on the way home.
+Pilot a single shuttle that moves continuously over a field. Leave your rail, route your live wake away from the roaming ripple, and latch onto a different point on the rail. The ground you bank changes where you can launch your next cut. Short cuts are quick to close; a long cut leaves more filament for the ripple to hit.
 
 ### One playable experiment
 
-- **Steer, don't stop.** One head advances one grid edge per beat. A left or right input queues a 90° turn for the next junction; no instant reversal. On the rail, commit to a departure when ready. Start with one speed, one arena, and one rival.
-- **Give trails two distinct jobs.** Your unbanked wake and the rival's last few seconds of wake are solid to either head. Hit a live wake and the rider that hit it stalls or loses a life. If the rival drives into *your* wake, the rival stalls; your cut isn't erased. Mark fading rival segments with gaps, not color alone.
-- **Bank at home.** Re-enter a safe rail without crossing a live wake. Flood the open field from the rival's head (its last position while stalled), using only owned land and your completed cut as boundaries. Claim the cells the flood cannot reach. Rival wakes affect driving, **not** the flood: a temporary wall expiring must never undo ownership.
-- **Make the next lap different.** The banked wake stops being a crash hazard and joins the safe rail. The rival stays in unclaimed space. For the first test, win by claiming 75% before losing three lives. No network play or new progression system is needed to test the idea.
+- **Steer, don't stop.** Coast one edge per beat at 14 beats per second. Tap a perpendicular direction to turn; no braking or instant reversal. Follow the rail around corners until you deliberately turn into open space.
+- **Read three enemies.** The ripple roams in open territory and rebounds from the weave. It can sever any part of an exposed cut. Two sparks circle the outside rim in opposite directions. A spark can intercept the shuttle as it tries to latch. Your own unbanked wake is also solid to you.
+- **Bank at home.** At a new rail point, resolve hits before awarding land. Flood open cells from the ripple’s current cell; your completed cut and already woven land are the boundaries. The ripple’s side stays open, even when it is smaller. No enemy is moved to make a bank work.
+- **Ride what you build.** Once banked, the cut is no longer a hazard. Ride its border, then turn off it to start the next cut. Bank 75% before losing three lives. For example, turn up from the bottom rail, left for a few beats, then down before a spark reaches your exit.
 
-For example, a rival is sweeping east. Turn north from the bottom rail, cut west for a few beats, then turn south. Reach the rail before the rival blocks your exit and the rectangle between your entry and exit is yours. Launch the next cut from its north edge instead of riding back to the original rim.
-
-A visual direction that stands on its own: an overhead **electric loom**. A shuttle lays filament, open wakes look taut and bright, and banked territory fills with woven hatching. Stretch a plucked-string tone as a cut gets longer; resolve it into a chord when the cut banks. No motorcycle silhouette, film costume, franchise terminology, recognizable score, or copied arena layout is needed.
+The visual direction is an **electric loom**: a split shuttle with a copper bobbin lays bright filament, and banked territory fills with woven hatching. A plucked-string tone resolves into a chord when the cut banks. No motorcycle silhouette, film costume, franchise terminology, recognizable score or copied arena layout is needed.
 
 ### Implementation and playtest
 
-`game/lattice_run.gd` owns the 96 × 44 cell grid and capture flood. `game/wake_run.gd` advances both riders by one edge at 14 beats per second. Each beat expires old rival strands, reads both proposed moves against the **same** snapshot, resolves hits, then moves the survivors and tests a latch. The flood starts at the rival's new vertex, or its last free vertex when stopped. Rival strands last 42 beats; an impact stalls the rival for 16 beats before it tries a free exit. Woven cells do not unweave.
+`game/patrolled_run.gd` supplies both modes with the ripple, the rim sparks and the protected flood seed. `game/lattice_run.gd` owns the 96 × 44 cell grid and capture flood. `game/wake_run.gd` advances hazards and the player on fixed beats. The earlier Wake Duel experiment had a second shuttle and a temporary enemy wake; neither is part of this solo ruleset. Existing Wake records stay on the same ledger.
 
-`tests/wake_suite.gd` exercises the collision and ownership examples above; `tests/run_tests.gd` retains the comparison mode's regression checks. The starting speed, trail lifetime and stall length are playtest parameters, not new progression systems.
+Compare overhead and **C / Chase cam** during the *same cut*. In chase the camera follows the player and eases around turns. Turn inputs are rider-relative; overhead inputs stay compass-based. A north-up tactical plot keeps the far rim and moving enemies readable. Camera preference is shared between modes; scores are not.
 
-### Patrols and the rider’s-eye playtest
-
-Wake Duel now keeps the original field pressure **in addition to** the rival. A twisting ripple wanders and reflects off the rim and the weave. It can cut any part of a live player filament. Two sparks move clockwise and counterclockwise on the outer rectangle. Meet either on an unshielded outer rail and you lose a life. These hits resolve before a latch awards territory. The rival **still** seeds the flood: if a bank catches the ripple on the owned side, it resurfaces in an open pocket rather than changing which cells were won. Free Trace still protects the ripple’s side.
-
-Compare the overhead view with **C / Chase cam** during the *same cut*. In chase the camera follows behind the player and eases around turns. The two turn inputs are relative to the rider; overhead inputs stay compass-based. A north-up tactical plot keeps the far rim, rival and field hazard readable. The 3D shuttle is a split loom shuttle with a copper bobbin; the walls are translucent filament, not a separate arena. Camera preference is shared between modes; scores are not.
-
-**Questions for a first session:** Can you tell when it is safe to cross a fading wake? After your first bank, can you spot a new place to launch? Do the roaming ripple and approaching rim spark change where you latch? Can you find them on the tactical plot after a chase turn? Does the moving rival change which cut you attempt? Try Free Trace on the same cabinet to compare; the two scoreboards are deliberately separate.
+**Questions for a session:** After your first bank, can you spot a new place to launch? Do the ripple and approaching rim sparks change where you latch? Can you find them on the map after a chase turn? Try Free Trace on the same cabinet to compare stop-and-draw controls.
 
 ## Working-title shortlist
 

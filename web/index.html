@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#0d0e18" />
     <meta
       name="description"
-      content="Wakewright. Pilot a shuttle, lay a live wake, and weave the field into a new rail in an original Godot arcade duel."
+      content="Wakewright. Pilot a shuttle, lay a live wake, and weave the field into a new rail in an solo Godot arcade run."
     />
     <title>Wakewright Playtest · Vector Arcade</title>
     <link rel="icon" href="art/mark.svg" type="image/svg+xml" />
@@ -195,7 +195,7 @@
             </div>
             <div class="mode-picker" role="group" aria-label="Play mode">
               <button data-mode-choice="wake" aria-pressed="true" disabled>
-                Wake Duel
+                Wake Run
               </button>
               <button data-mode-choice="trace" aria-pressed="false" disabled>
                 Free Trace
@@ -217,7 +217,7 @@
               width="1000"
               height="480"
               tabindex="0"
-              aria-label="Wake Duel arena. Tap WASD or arrows to steer the moving shuttle. Return to a rail to bank. Press P to pause."
+              aria-label="Wake Run arena. Tap WASD or arrows to steer the moving shuttle. Return to a rail to bank. Press P to pause."
               >The game requires WebGL 2.</canvas
             >
             <div class="field-message" id="field-message" hidden>
@@ -232,7 +232,7 @@
           <div class="game-deck">
             <button class="primary" id="primary">
               <svg class="icon"><use id="primary-use" href="#i-play" /></svg
-              ><span id="primary-label">Launch duel</span></button
+              ><span id="primary-label">Start run</span></button
             ><span class="shortcut-hint"
               ><kbd
                 ><svg class="icon" id="hint-icon"><use href="#i-enter" /></svg
@@ -335,7 +335,7 @@
                 <div id="meter"></div>
                 <i class="target-tick"></i>
               </div>
-              <p id="goal-hint">Bank <b>75%</b> to win the duel.</p>
+              <p id="goal-hint">Bank <b>75%</b> to secure the loom.</p>
             </div>
           </section>
           <section class="panel legend">
@@ -345,44 +345,24 @@
             </div>
             <dl id="field-key">
               <div>
-                <dt>
-                  <span class="legend-icon player"
-                    ><img src="art/key-shuttle.svg" alt="" /></span
-                  ><span>Shuttle</span>
-                </dt>
+                <dt><span class="legend-icon player"><img src="art/key-shuttle.svg" alt="" /></span><span>Shuttle</span></dt>
                 <dd>Your rider</dd>
               </div>
               <div>
-                <dt>
-                  <span class="legend-icon rival"
-                    ><img src="art/key-rival.svg" alt="" /></span
-                  ><span>Rival</span>
-                </dt>
-                <dd>Opposing rider</dd>
-              </div>
-              <div>
-                <dt>
-                  <span class="legend-icon filament"
-                    ><img src="art/key-wake.svg" alt="" /></span
-                  ><span>Wake</span>
-                </dt>
-                <dd>Live hazard</dd>
-              </div>
-              <div>
-                <dt>
-                  <span class="legend-icon territory"
-                    ><img src="art/key-weave.svg" alt="" /></span
-                  ><span>Weave</span>
-                </dt>
-                <dd>Banked ground</dd>
-              </div>
-              <div>
                 <dt><span class="legend-icon ripple"><img src="art/key-ripple.svg" alt="" /></span><span>Ripple</span></dt>
-                <dd>Cuts live wakes</dd>
+                <dd>Cuts your wake</dd>
               </div>
               <div>
                 <dt><span class="legend-icon spark"><img src="art/key-spark.svg" alt="" /></span><span>Sparks</span></dt>
                 <dd>Patrol the rim</dd>
+              </div>
+              <div>
+                <dt><span class="legend-icon filament"><img src="art/key-wake.svg" alt="" /></span><span>Wake</span></dt>
+                <dd>Your live cut</dd>
+              </div>
+              <div>
+                <dt><span class="legend-icon territory"><img src="art/key-weave.svg" alt="" /></span><span>Weave</span></dt>
+                <dd>Banked ground</dd>
               </div>
             </dl>
           </section>
@@ -422,7 +402,7 @@
             title="Godot Engine license"
             >GODOT ENGINE</a
           >
-          <b>/</b> V1.2</span
+          <b>/</b> V1.3</span
         >
       </footer>
     </main>

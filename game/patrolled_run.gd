@@ -2,7 +2,6 @@ extends "res://game/lattice_run.gd"
 ## Shared field enemies. The ripple lives between grid vertices; two sparks
 ## travel the same continuous rectangular perimeter in opposite directions.
 const RIPPLE_RADII := Vector2(4.0, 2.4)
-var ripple_scale := 1.0
 var heading := Vector2i.RIGHT
 var ripple := Vector2(57, 19)
 var velocity := Vector2(6.0, -3.2)
@@ -11,25 +10,24 @@ var sparks_b := float(W + H)
 var turn_clock := 0.0
 var turn_rate := 0.0
 
-func reset_hazards(at: Vector2, motion: RandomNumberGenerator) -> void:
+func reset_hazards(at: Vector2) -> void:
 	ripple = at
-	ripple_scale = 1.0
-	velocity = Vector2.from_angle(motion.randf_range(-PI, PI)) * minf(6.7 + level * .75, 16.0)
+	velocity = Vector2.from_angle(rng.randf_range(-PI, PI)) * minf(6.7 + level * .75, 16.0)
 	turn_clock = 0.0
 	sparks_a = W * .22
 	sparks_b = W + H * .58
 
-func advance_hazards(delta: float, motion: RandomNumberGenerator) -> void:
-	_move_ripple(delta, motion)
+func advance_hazards(delta: float) -> void:
+	_move_ripple(delta)
 	var patrol_speed := minf(5.4 + level * .7, 14.0)
 	sparks_a = fposmod(sparks_a + delta * patrol_speed, PERIMETER)
 	sparks_b = fposmod(sparks_b - delta * patrol_speed * .92, PERIMETER)
 
-func _move_ripple(delta: float, motion: RandomNumberGenerator) -> void:
+func _move_ripple(delta: float) -> void:
 	turn_clock -= delta
 	if turn_clock <= 0.0:
-		turn_rate = motion.randf_range(-1.15, 1.15)
-		turn_clock = motion.randf_range(.45, 1.75)
+		turn_rate = rng.randf_range(-1.15, 1.15)
+		turn_clock = rng.randf_range(.45, 1.75)
 	velocity = velocity.rotated(turn_rate * delta)
 	var dx := Vector2(velocity.x * delta, 0)
 	var dy := Vector2(0, velocity.y * delta)
@@ -39,7 +37,7 @@ func _move_ripple(delta: float, motion: RandomNumberGenerator) -> void:
 	else: velocity.y *= -1
 
 func _ripple_fits(p: Vector2) -> bool:
-	var r := RIPPLE_RADII * ripple_scale
+	var r := RIPPLE_RADII
 	var lo := Vector2i((p - r).floor())
 	var hi := Vector2i((p + r).floor())
 	if lo.x < 0 or lo.y < 0 or hi.x >= W or hi.y >= H: return false
@@ -49,6 +47,11 @@ func _ripple_fits(p: Vector2) -> bool:
 			var near := p.clamp(Vector2(x, y), Vector2(x + 1, y + 1))
 			if ((p - near) / r).length_squared() <= 1.0: return false
 	return true
+
+# Both modes keep the connected open region containing the ripple. Use its
+# simulation cell, never an interpolated render position or a rim patrol.
+func bank_cut(ink: int, multiplier: int) -> void:
+	_seal_from(Vector2i(ripple.floor()), ink, multiplier)
 
 func rim_point(distance: float) -> Vector2:
 	var d := fposmod(distance, PERIMETER)
@@ -69,13 +72,13 @@ func ripple_cuts_trail() -> bool:
 	return false
 
 func _ripple_hits(a: Vector2i, b: Vector2i) -> bool:
-	var radii := RIPPLE_RADII * ripple_scale
+	var radii := RIPPLE_RADII
 	var near := Geometry2D.get_closest_point_to_segment(Vector2.ZERO, (Vector2(a) - ripple) / radii, (Vector2(b) - ripple) / radii)
 	return near.length_squared() <= 1.0
 
 # Compass keys overhead; the same physical left/right inputs are quarter
 # turns from the rider's bearing in the chase lens. Turn legality belongs to
-# the mode, not the camera (e.g. no reverse in a duel).
+# the mode, not the camera (e.g. no reversing during auto-drive).
 func world_direction(axis: Vector2i, chase: bool) -> Vector2i:
 	if not chase: return axis
 	var right := Vector2i(-heading.y, heading.x)
