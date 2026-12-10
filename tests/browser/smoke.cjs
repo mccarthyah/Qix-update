@@ -141,6 +141,37 @@ async function main() {
         "true",
       );
     }
+    async function savedProfile(p, mode, recordedTracePoints) {
+      await p.waitForFunction(
+        ({ mode, points }) =>
+          new Promise((resolve, reject) => {
+            const open = indexedDB.open("/userfs");
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const db = open.result;
+              const request = db
+                .transaction("FILE_DATA")
+                .objectStore("FILE_DATA")
+                .get("/userfs/godot/app_userdata/Wakewright/vector_arcade.cfg");
+              request.onsuccess = () => {
+                db.close();
+                const text = new TextDecoder().decode(request.result?.contents);
+                const trace = text.split("[trace]")[1] || "";
+                resolve(
+                  text.includes(`mode="${mode}"`) &&
+                    trace.includes(`"score": ${points}`),
+                );
+              };
+              request.onerror = () => {
+                db.close();
+                reject(request.error);
+              };
+            };
+          }),
+        { mode, points: recordedTracePoints },
+        { polling: 100, timeout: 12000 },
+      );
+    }
     await ready(page);
     assert.equal(await page.locator("#status").innerText(), "STANDBY");
     assert.equal(await page.locator("body").getAttribute("data-mode"), "wake");
@@ -256,37 +287,12 @@ async function main() {
       points,
       "Switching restores the duel ledger",
     );
+    // Both prior selections exist in the async filesystem at different times.
+    // Observe the outgoing record and then the *new* selection, never an old
+    // matching mode that's still on disk while the next frame flushes.
+    await savedProfile(page, "wake", tracePoints);
     await changeMode(page, "trace", false);
-    // Godot schedules its IndexedDB flush on the next engine frame. Wait for
-    // the real write rather than unloading the WASM on the same input event.
-    await page.waitForFunction(
-      () =>
-        new Promise((resolve, reject) => {
-          const open = indexedDB.open("/userfs");
-          open.onerror = () => reject(open.error);
-          open.onsuccess = () => {
-            const db = open.result;
-            const read = db
-              .transaction("FILE_DATA")
-              .objectStore("FILE_DATA")
-              .get("/userfs/godot/app_userdata/Wakewright/vector_arcade.cfg");
-            read.onsuccess = () => {
-              db.close();
-              resolve(
-                new TextDecoder()
-                  .decode(read.result?.contents)
-                  .includes('mode="trace"'),
-              );
-            };
-            read.onerror = () => {
-              db.close();
-              reject(read.error);
-            };
-          };
-        }),
-      null,
-      { polling: 100, timeout: 8000 },
-    );
+    await savedProfile(page, "trace", tracePoints);
     await ready(page);
     assert.equal(
       await page.locator("body").getAttribute("data-mode"),
