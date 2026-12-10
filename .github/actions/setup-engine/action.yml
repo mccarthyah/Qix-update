@@ -1,0 +1,12 @@
+name: Set up Godot for the current CI target
+description: Restore only the stock toolchain; verify official archives on a cache miss.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v5
+      with:
+        path: ~/.cache/vector-arcade/toolchain
+        key: godot-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/ci-toolchain.py') }}
+    - name: Install editor and matching release template
+      shell: pwsh
+      run: python tools/ci-toolchain.py
