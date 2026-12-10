@@ -38,7 +38,9 @@ func _ready() -> void:
 	run.changed.connect(_changed)
 	run.finished.connect(_record)
 	if OS.has_feature("web"):
-		client = JavaScriptBridge.get_interface("VectorCabinet")
+		var browser := JavaScriptBridge.get_interface("window")
+		if browser != null and browser.hasOwnProperty("VectorCabinet"):
+			client = browser.VectorCabinet
 	if client != null:
 		add_child(field)
 		field.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

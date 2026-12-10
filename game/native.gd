@@ -5,6 +5,8 @@ const DISPLAY = preload("res://assets/fonts/display.ttf")
 const MONO = preload("res://assets/fonts/mono.ttf")
 const ICON = preload("res://assets/art/mark.svg")
 const TITLE = preload("res://assets/art/wordmark.svg")
+const HEART = preload("res://assets/art/heart.svg")
+const KEY_ICONS := [preload("res://assets/art/key-player.svg"), preload("res://assets/art/key-qix.svg"), preload("res://assets/art/key-sparx.svg"), preload("res://assets/art/key-territory.svg")]
 const MINT := Color("62eed8")
 const WHITE := Color("edecf6")
 const MUTED := Color("a1a3b9")
@@ -16,6 +18,7 @@ var page := Control.new()
 var modal: ColorRect
 var data := {}
 var reads := {}
+var life_icons: Array[TextureRect] = []
 var primary_button: Button
 var mute_button: Button
 var state_message: Label
@@ -68,13 +71,14 @@ func _button(parent: Control, text: String, r: Rect2, action: Callable, accent: 
 	_place(parent, btn, r)
 	return btn
 
-func _texture(parent: Control, tex: Texture2D, r: Rect2) -> void:
+func _texture(parent: Control, tex: Texture2D, r: Rect2) -> TextureRect:
 	var item := TextureRect.new()
 	item.texture = tex
 	item.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	item.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	item.mouse_filter = MOUSE_FILTER_IGNORE
 	_place(parent, item, r)
+	return item
 
 func setup(field: Control) -> void:
 	add_child(page)
@@ -111,7 +115,8 @@ func setup(field: Control) -> void:
 	_label(stats, "LEVEL", Vector2(20, 127), 11, MUTED, true)
 	_label(stats, "LIVES", Vector2(154, 127), 11, MUTED, true)
 	reads.level = _label(stats, "01", Vector2(20, 142), 23, WHITE, true)
-	reads.lives = _label(stats, "♦ ♦ ♦", Vector2(152, 140), 23, Color("ff82af"))
+	for i in 3:
+		life_icons.append(_texture(stats, HEART, Rect2(154 + i * 24, 149, 18, 16)))
 	_label(stats, "TERRITORY", Vector2(20, 189), 11, MUTED, true)
 	reads.coverage = _label(stats, "0%", Vector2(211, 184), 15, MINT, true)
 	var track := ColorRect.new()
@@ -123,12 +128,13 @@ func setup(field: Control) -> void:
 	_label(stats, "Capture 75% to advance.", Vector2(20, 234), 13, MUTED)
 	var legend := _box(page, Rect2(905, 486, 273, 223))
 	_label(legend, "Field key", Vector2(20, 13), 19)
-	var entries := [["◇", "Player", "Your tracer", MINT], ["≋", "Qix", "Roaming threat", Color("f488ca")], ["✦", "Sparx", "Boundary patrol", Color("ffc777")], ["▧", "Territory", "Captured area", Color("aa92ec")]]
+	var entries := [["Player", "Your tracer", "173034", "294748"], ["Qix", "Roaming threat", "312235", "4b314b"], ["Sparx", "Boundary patrol", "322b25", "493e31"], ["Territory", "Captured area", "29233b", "40344f"]]
 	for i in entries.size():
 		var y := 54 + i * 40
-		_label(legend, entries[i][0], Vector2(20, y - 2), 21, entries[i][3])
-		_label(legend, entries[i][1], Vector2(53, y), 16)
-		_label(legend, entries[i][2], Vector2(132, y + 2), 13, MUTED)
+		var tile := _box(legend, Rect2(18, y - 2, 26, 26), Color(entries[i][2]), Color(entries[i][3]))
+		_texture(tile, KEY_ICONS[i], Rect2(4, 4, 18, 18))
+		_label(legend, entries[i][0], Vector2(54, y), 16)
+		_label(legend, entries[i][1], Vector2(132, y + 2), 13, MUTED)
 	_label(page, "CONTROLS", Vector2(40, 732), 11, MINT, true)
 	_label(page, "W A S D / Arrows   Move       SPACE   Draw       SHIFT + SPACE   Precision       P   Pause", Vector2(139, 731), 12, MUTED, true)
 	state_message = _label(cabinet, "", Vector2(95, 172), 24)
@@ -149,7 +155,8 @@ func sync(snapshot: Dictionary) -> void:
 	reads.score.text = "%06d" % data.score
 	reads.best.text = "%06d" % data.best
 	reads.level.text = "%02d" % data.level
-	reads.lives.text = "♦ ".repeat(data.lives) + "· ".repeat(3 - data.lives)
+	for i in life_icons.size():
+		life_icons[i].modulate = Color("f28dad") if i < data.lives else Color("443140")
 	reads.coverage.text = "%d%%" % data.coverage
 	meter.size.x = 232 * data.coverage / 100.0
 	reads.time.text = "%02d:%02d" % [int(data.elapsed) / 60, int(data.elapsed) % 60]
