@@ -2,7 +2,9 @@
 
 A playable, original-art reimagining of the territory-capture arcade game, built in **Godot 4.7.2** for the web and Windows x64. The animated wireframe Qix, simulation, collision detection, sound effects, and local records are all implemented in Godot. The browser cabinet adds responsive HTML controls around the real WebAssembly export; there is no separate JavaScript game.
 
-**[Play the web cabinet](https://mccarthyah.github.io/Qix-update/)** · **[Builds and Windows downloads](https://github.com/mccarthyah/Qix-update/actions/workflows/arcade.yml)**
+**[Play the web cabinet](https://mccarthyah.github.io/Qix-update/)** · **[Build checks](https://github.com/mccarthyah/Qix-update/actions/workflows/arcade.yml)**
+
+The published game is the original territory-capture prototype. See the [independent design brief](docs/design-direction.md) for the proposed continuous-motion trail mode, new title candidates, and asset-provenance rules. The proposed mode and names are not in the current release.
 
 ## Play
 
@@ -39,17 +41,17 @@ python -m http.server 8000 --directory build/web
 Open `http://localhost:8000` to play. Serve the web export over HTTP(S), not `file://`. The production cabinet uses relative paths and single-threaded WebAssembly with WebGL 2, so it works under a GitHub Pages project URL without COOP/COEP headers.
 
 - **Web:** publish the **entire** `build/web/` directory, including `engine/`. `index.html` is the accessible web cabinet.
-- **Windows:** distribute `build/windows/` as a folder or ZIP. Launch `Qix-Neon-Edition.exe`; the game pack is embedded. Keep any exported graphics libraries and the license notices beside it.
+- **Windows (local build):** run `python tools/export.py windows`, then launch `build/windows/Qix-Neon-Edition.exe`; the game pack is embedded. Keep the exported graphics libraries and license notices beside it. There is no hosted Windows download.
 - For an editor installed outside PATH, pass `--godot "/path/to/godot"` or set `GODOT_BIN`.
 - The **Web** and **Windows Desktop** presets also work in Godot's Export dialog. The Web preset alone produces a standalone Godot-native UI; `tools/export.py` additionally packages the responsive browser shell.
 
 ## Automatic publishing
 
-`.github/workflows/arcade.yml` verifies the pinned official editor/template archives, tests the simulation, builds both releases, and smoke-tests the real web and Windows exports.
+`.github/workflows/arcade.yml` uses separate temporary Linux and Windows runners. Each starts from a fresh source checkout. The dependency cache contains only the verified stock Godot editor and export templates, never project builds.
 
-- **Pull requests to `main`:** build and test without changing the public site.
-- **Pushes or merges to `main`:** after the checks pass, publish `build/web/` with the official GitHub Pages deployment action. A manual dispatch on `main` can redeploy it.
-- **Windows download:** open a successful workflow run and download **QIX-Neon-Edition-Windows-x64** from **Artifacts** (retained for 30 days). Extract before launching.
+- **Pull requests to `main`:** test both platforms without publishing or uploading either game export.
+- **Windows:** build and launch the executable on the same Windows runner, then discard `build/windows/` even if the smoke test fails. The project executable is never uploaded, cached, or attached to a release.
+- **Web:** after both jobs pass on `main`, deploy `build/web/` to GitHub Pages. The workflow's only build artifact is the web-only Pages deployment package, staged for one day. A manual dispatch on `main` can redeploy it.
 
 Pages in this repository uses **Settings → Pages → Build and deployment → Source: GitHub Actions**. Select that setting once when using this project in a new repository. No PAT, deploy key, publishing branch, or committed build outputs are needed.
 
