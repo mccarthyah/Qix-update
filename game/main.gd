@@ -1,20 +1,25 @@
 extends Control
 
-const Run = preload("res://game/run.gd")
+const Lattice = preload("res://game/lattice_run.gd")
+const Wake = preload("res://game/wake_run.gd")
+const Trace = preload("res://game/run.gd")
+const Profile = preload("res://game/profile.gd")
 const Field = preload("res://game/field.gd")
 const Native = preload("res://game/native.gd")
 const SOUNDS := {
 	"start": preload("res://assets/audio/start.wav"), "claim": preload("res://assets/audio/claim.wav"),
 	"draw": preload("res://assets/audio/draw.wav"), "clear": preload("res://assets/audio/clear.wav"),
-	"loss": preload("res://assets/audio/loss.wav")
+	"loss": preload("res://assets/audio/loss.wav"), "stall": preload("res://assets/audio/stall.wav"),
+	"pluck": preload("res://assets/audio/pluck.wav"), "weave": preload("res://assets/audio/weave.wav")
 }
-const PROFILE := "user://vector_arcade.cfg"
+const WEB_DIRS := {"up": Vector2i.UP, "down": Vector2i.DOWN, "left": Vector2i.LEFT, "right": Vector2i.RIGHT}
 const KEY_DIRS := {
 	KEY_W: Vector2i.UP, KEY_UP: Vector2i.UP, KEY_S: Vector2i.DOWN, KEY_DOWN: Vector2i.DOWN,
 	KEY_A: Vector2i.LEFT, KEY_LEFT: Vector2i.LEFT, KEY_D: Vector2i.RIGHT, KEY_RIGHT: Vector2i.RIGHT
 }
 
-var run := Run.new()
+var run: Lattice
+var profile := Profile.new()
 var field := Field.new()
 var speaker := AudioStreamPlayer.new()
 var ui: Native
@@ -24,19 +29,14 @@ var keys: Array[int] = []
 var direction := Vector2i.ZERO
 var draw_held := false
 var slow_held := false
-var muted := false
-var best := 0
-var records: Array = []
 var last_second := -1
 
 func _ready() -> void:
-	_load_profile()
-	field.setup(run)
+	var legacy := OS.get_user_data_dir().get_base_dir().path_join("QIX — Neon Edition/vector_arcade.cfg")
+	profile.restore(Profile.FILE, legacy)
+	_install_mode(profile.mode)
 	add_child(speaker)
 	speaker.volume_db = -6.0
-	run.sound.connect(_sound)
-	run.changed.connect(_changed)
-	run.finished.connect(_record)
 	if OS.has_feature("web"):
 		var browser := JavaScriptBridge.get_interface("window")
 		if browser != null and browser.hasOwnProperty("VectorCabinet"):
@@ -55,45 +55,39 @@ func _ready() -> void:
 		ui.command.connect(command)
 	_changed()
 
-func _load_profile() -> void:
-	var f := ConfigFile.new()
-	if f.load(PROFILE) != OK: return
-	best = maxi(0, int(f.get_value("cabinet", "best", 0)))
-	muted = bool(f.get_value("cabinet", "muted", false))
-	var saved = f.get_value("cabinet", "records", [])
-	if saved is Array:
-		for item in saved:
-			if item is Dictionary and item.has_all(["score", "level", "seconds", "date"]):
-				records.append(item)
-			if records.size() == 5: break
-
-func _save_profile() -> void:
-	var f := ConfigFile.new()
-	f.set_value("cabinet", "best", best)
-	f.set_value("cabinet", "muted", muted)
-	f.set_value("cabinet", "records", records)
-	if f.save(PROFILE) != OK: push_warning("Local records could not be saved.")
-	elif OS.has_feature("web"): JavaScriptBridge.force_fs_sync()
+func _install_mode(mode: String) -> void:
+	if run != null:
+		run.bank_run() # Still attributed to the outgoing ledger.
+		run.sound.disconnect(_sound)
+		run.changed.disconnect(_changed)
+		run.finished.disconnect(_record)
+	profile.mode = mode
+	run = Wake.new() if mode == "wake" else Trace.new()
+	field.setup(run)
+	run.sound.connect(_sound)
+	run.changed.connect(_changed)
+	run.finished.connect(_record)
+	last_second = -1
 
 func _record(points: int, sector: int, seconds: int) -> void:
-	records.append({"score": points, "level": sector, "seconds": seconds, "date": Time.get_date_string_from_system()})
-	records.sort_custom(func(a, b): return a.score > b.score if a.score != b.score else a.level > b.level)
-	if records.size() > 5: records.resize(5)
-	_save_profile()
+	profile.add_run(points, sector, seconds, run.banks)
+	profile.save()
 
 func _changed() -> void:
-	if run.score > best:
-		best = run.score
-		_save_profile()
-	var snapshot := {"state": run.state, "score": run.score, "best": best, "level": run.level,
-		"lives": run.lives, "coverage": run.coverage(), "elapsed": floori(run.elapsed),
-		"reason": run.loss_reason, "muted": muted, "records": records}
+	var mode := profile.mode
+	if run.score > profile.best[mode]:
+		profile.best[mode] = run.score
+		profile.save()
+	var snapshot := {"mode": mode, "state": run.state, "score": run.score, "best": profile.best[mode], "level": run.level,
+		"banks": run.banks, "live": not run.trail.is_empty(), "lives": run.lives, "coverage": run.coverage_tenths() / 10.0 if run.is_duel() else run.coverage(), "elapsed": floori(run.elapsed),
+		"reason": run.loss_reason, "muted": profile.muted, "records": profile.records[mode]}
 	if client != null: client.sync(JSON.stringify(snapshot))
 	elif ui != null: ui.sync(snapshot)
 
 func _sound(cue: String) -> void:
-	if muted: return
-	speaker.stream = SOUNDS[cue]
+	if profile.muted: return
+	speaker.pitch_scale = 1.0 + minf(.75, run.trail.size() * .008) if cue == "pluck" else 1.0
+	speaker.stream = SOUNDS["weave" if run.is_duel() and cue == "claim" else cue]
 	speaker.play()
 
 func _physics_process(delta: float) -> void:
@@ -104,6 +98,7 @@ func _physics_process(delta: float) -> void:
 		_changed()
 
 func _reset_keys() -> void:
+	run.clear_steering()
 	keys.clear()
 	direction = Vector2i.ZERO
 	draw_held = false
@@ -113,13 +108,22 @@ func _web_command(args: Array) -> void:
 	if args.is_empty(): return
 	var action := str(args[0])
 	if action == "input" and args.size() == 4:
-		direction = {"up": Vector2i.UP, "down": Vector2i.DOWN, "left": Vector2i.LEFT, "right": Vector2i.RIGHT}.get(str(args[1]), Vector2i.ZERO)
+		direction = WEB_DIRS.get(str(args[1]), Vector2i.ZERO)
 		draw_held = bool(args[2])
 		slow_held = bool(args[3])
+	elif action == "turn" and args.size() == 2:
+		run.queue_turn(WEB_DIRS.get(str(args[1]), Vector2i.ZERO))
 	else: command(action)
 
 func command(action: String) -> void:
 	match action:
+		"mode_wake", "mode_trace":
+			var mode := action.trim_prefix("mode_")
+			if mode == profile.mode: return
+			_reset_keys()
+			_install_mode(mode)
+			profile.save()
+			_changed()
 		"primary":
 			_reset_keys()
 			run.primary()
@@ -133,10 +137,10 @@ func command(action: String) -> void:
 			_reset_keys()
 			if run.state == "playing": run.toggle_pause()
 		"mute":
-			muted = not muted
-			if muted: speaker.stop()
+			profile.muted = not profile.muted
+			if profile.muted: speaker.stop()
 			else: _sound("draw")
-			_save_profile()
+			profile.save()
 			_changed()
 		"fullscreen":
 			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -146,11 +150,17 @@ func _input(event: InputEvent) -> void:
 	if client != null or ui == null or not event is InputEventKey or event.echo: return
 	var key := int(event.physical_keycode)
 	if ui.dialog_open():
-		if event.pressed and key == KEY_ESCAPE: ui.close_dialog()
+		if event.pressed and key == KEY_ESCAPE:
+			ui.close_dialog()
+			get_viewport().set_input_as_handled()
 		return
+	if key in [KEY_ENTER, KEY_KP_ENTER] and get_viewport().gui_get_focus_owner() is Button:
+		return # Let the player activate a Tab-focused cabinet control.
 	if KEY_DIRS.has(key):
 		keys.erase(key)
-		if event.pressed: keys.append(key)
+		if event.pressed:
+			keys.append(key)
+			run.queue_turn(KEY_DIRS[key])
 		direction = KEY_DIRS[keys.back()] if not keys.is_empty() else Vector2i.ZERO
 	elif key == KEY_SPACE: draw_held = event.pressed
 	elif key == KEY_SHIFT: slow_held = event.pressed

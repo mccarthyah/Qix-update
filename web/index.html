@@ -9,9 +9,9 @@
     <meta name="theme-color" content="#0d0e18" />
     <meta
       name="description"
-      content="QIX: Neon Edition. Draw lines, capture territory, and dodge the Qix in a modern Godot arcade game."
+      content="Wakewright. Pilot a shuttle, lay a live wake, and weave the field into a new rail in an original Godot arcade duel."
     />
-    <title>QIX: Neon Edition · Vector Arcade</title>
+    <title>Wakewright Playtest · Vector Arcade</title>
     <link rel="icon" href="art/mark.svg" type="image/svg+xml" />
     <link
       rel="preload"
@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="cabinet.css" />
     <script defer src="cabinet.js"></script>
   </head>
-  <body>
+  <body data-mode="wake">
     <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
       <defs>
         <symbol id="i-game" viewBox="0 0 24 24">
@@ -105,26 +105,6 @@
             stroke="none"
           />
         </symbol>
-        <symbol id="i-player" viewBox="0 0 24 24">
-          <path d="m12 2 10 10-10 10L2 12Z" />
-          <path d="m12 7 5 5-5 5-5-5Z" fill="currentColor" stroke="none" />
-        </symbol>
-        <symbol id="i-sparx" viewBox="0 0 24 24">
-          <path
-            d="m12 0 2.1 7.8L20.5 4 17 10.2l7 1.8-7.5 2.2L20 20l-6-3.2L12 24l-2.2-7.4L4 20l3.3-6L0 12l7.5-2.1L4 4l6 3.4Z"
-            fill="currentColor"
-            stroke="none"
-          />
-        </symbol>
-        <symbol id="i-ink" viewBox="0 0 24 24">
-          <rect x="3" y="3" width="18" height="18" rx="1.5" />
-          <path d="m3 8 5-5M3 14 11 3m-8 17L20 3M8 21l13-13m-7 13 7-7" />
-        </symbol>
-        <symbol id="i-qix" viewBox="0 0 24 24">
-          <path
-            d="m2 12 7-7 5 13-12-6Zm4 0 7-9 1 15-8-6Zm3 1 9-7-4 12-5-5Zm3 0 10-3-8 8-2-5Z"
-          />
-        </symbol>
         <symbol id="i-reset" viewBox="0 0 24 24">
           <path d="M4 10a8.4 8.4 0 1 1 .5 6.4M4 4v6h6" />
         </symbol>
@@ -174,17 +154,19 @@
         <div>
           <div class="eyebrow">
             <span class="slats" aria-hidden="true"><i></i><i></i><i></i></span>
-            ARCADE SERIES <span class="eyebrow-slash">/</span>
+            ARCADE PLAYTEST <span class="eyebrow-slash">/</span>
             <span class="series-no">NO. 001</span>
           </div>
           <div class="title-row">
-            <h1 id="game-title"><img src="art/wordmark.svg" alt="QIX" /></h1>
+            <h1 id="game-title">
+              <img src="art/wordmark.svg" alt="Wakewright" />
+            </h1>
             <span class="edition"
-              ><svg class="icon"><use href="#i-diamond" /></svg>NEON
-              EDITION</span
+              ><svg class="icon"><use href="#i-diamond" /></svg>ELECTRIC
+              LOOM</span
             >
           </div>
-          <p>Draw lines. Claim territory. Outsmart the Qix.</p>
+          <p id="game-subtitle">Ride the rail. Weave a wake. Bring it home.</p>
         </div>
         <button
           class="best"
@@ -204,8 +186,16 @@
           <div class="cabinet-header">
             <div class="panel-title">
               <svg class="icon mint"><use href="#i-field" /></svg>
-              <h2>Playfield</h2>
+              <h2 id="arena-title">Loom arena</h2>
               <span class="field-number">/ 01</span>
+            </div>
+            <div class="mode-picker" role="group" aria-label="Play mode">
+              <button data-mode-choice="wake" aria-pressed="true" disabled>
+                Wake Duel
+              </button>
+              <button data-mode-choice="trace" aria-pressed="false" disabled>
+                Free Trace
+              </button>
             </div>
             <span class="full-stats" id="full-stats"></span
             ><span class="status-chip" id="status"
@@ -214,21 +204,16 @@
           </div>
           <div class="screen" id="screen">
             <div class="poster" id="poster" aria-hidden="true">
-              <img class="plate-img" src="art/field.svg" alt="" /><img
-                class="demo-img"
-                src="art/attract.svg"
-                alt=""
-              /><img class="ribbon-img" src="art/qix.svg" alt="" /><span
-                class="poster-sector"
-                >SECTOR_01</span
-              ><span class="poster-tracer">P1</span>
+              <img class="plate-img" src="art/loom-field.svg" alt="" />
+              <img class="demo-img" src="art/loom-attract.svg" alt="" />
+              <span class="poster-sector">PLATE 01 / ELECTRIC LOOM</span>
             </div>
             <canvas
               id="canvas"
               width="1000"
               height="480"
               tabindex="0"
-              aria-label="Qix playfield. Move with WASD or arrow keys. Hold Space to leave the rim and draw. Press P to pause."
+              aria-label="Wake Duel arena. Tap WASD or arrows to steer the moving shuttle. Return to a rail to bank. Press P to pause."
               >The game requires WebGL 2.</canvas
             >
             <div class="field-message" id="field-message" hidden>
@@ -243,7 +228,7 @@
           <div class="game-deck">
             <button class="primary" id="primary">
               <svg class="icon"><use id="primary-use" href="#i-play" /></svg
-              ><span id="primary-label">Start game</span></button
+              ><span id="primary-label">Launch duel</span></button
             ><span class="shortcut-hint"
               ><kbd
                 ><svg class="icon" id="hint-icon"><use href="#i-enter" /></svg
@@ -282,8 +267,14 @@
               </div>
               <button data-key="ArrowRight" aria-label="Move right">→</button>
             </div>
-            <button class="touch-draw" data-key="Space">Draw</button
-            ><button class="touch-slow" data-key="SlowDraw">2× draw</button>
+            <span class="auto-drive wake-only"
+              ><b>AUTO-DRIVE</b
+              ><span id="touch-hint">Tap a direction to steer</span></span
+            >
+            <button class="touch-draw trace-only" data-key="Space">Draw</button
+            ><button class="touch-slow trace-only" data-key="SlowDraw">
+              2× draw
+            </button>
           </div>
           <p class="boot-error" id="boot-error" role="alert" hidden></p>
         </section>
@@ -302,8 +293,8 @@
             </div>
             <div class="stat-pair">
               <div>
-                <span class="micro-label">LEVEL</span
-                ><strong id="level">01</strong>
+                <span class="micro-label" id="metric-label">BANKS</span
+                ><strong id="level">00</strong>
               </div>
               <div>
                 <span class="micro-label">LIVES</span>
@@ -336,7 +327,7 @@
                 <div id="meter"></div>
                 <i class="target-tick"></i>
               </div>
-              <p>Capture <b>75%</b> to advance.</p>
+              <p id="goal-hint">Bank <b>75%</b> to win the duel.</p>
             </div>
           </section>
           <section class="panel legend">
@@ -344,38 +335,38 @@
               <svg class="icon lilac"><use href="#i-layers" /></svg>
               <h2>Field key</h2>
             </div>
-            <dl>
+            <dl id="field-key">
               <div>
                 <dt>
                   <span class="legend-icon player"
-                    ><svg class="icon"><use href="#i-player" /></svg></span
-                  >Player
+                    ><img src="art/key-shuttle.svg" alt="" /></span
+                  ><span>Shuttle</span>
                 </dt>
-                <dd>Your tracer</dd>
+                <dd>Your rider</dd>
               </div>
               <div>
                 <dt>
-                  <span class="legend-icon qix"
-                    ><svg class="icon"><use href="#i-qix" /></svg></span
-                  >Qix
+                  <span class="legend-icon rival"
+                    ><img src="art/key-rival.svg" alt="" /></span
+                  ><span>Rival</span>
                 </dt>
-                <dd>Roaming threat</dd>
+                <dd>Opposing rider</dd>
               </div>
               <div>
                 <dt>
-                  <span class="legend-icon sparx"
-                    ><svg class="icon"><use href="#i-sparx" /></svg></span
-                  >Sparx
+                  <span class="legend-icon filament"
+                    ><img src="art/key-wake.svg" alt="" /></span
+                  ><span>Wake</span>
                 </dt>
-                <dd>Boundary patrol</dd>
+                <dd>Live hazard</dd>
               </div>
               <div>
                 <dt>
                   <span class="legend-icon territory"
-                    ><svg class="icon"><use href="#i-ink" /></svg></span
-                  >Territory
+                    ><img src="art/key-weave.svg" alt="" /></span
+                  ><span>Weave</span>
                 </dt>
-                <dd>Captured area</dd>
+                <dd>Banked ground</dd>
               </div>
             </dl>
           </section>
@@ -391,10 +382,12 @@
           ><span class="or">/</span
           ><span class="key-row arrow-row"
             ><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span
-          ><span>Move</span>
+          ><span id="move-description">Steer</span>
         </div>
         <div class="key-group">
-          <kbd class="wide">Space</kbd><span>Draw</span>
+          <span class="drive-indicator wake-only"><i></i>Auto-drive</span
+          ><kbd class="wide trace-only">Space</kbd
+          ><span class="trace-only">Draw</span>
         </div>
         <div class="key-group"><kbd>P</kbd><span>Pause</span></div>
         <button class="control-link" data-dialog="guide">
@@ -413,7 +406,7 @@
             title="Godot Engine license"
             >GODOT ENGINE</a
           >
-          <b>/</b> V1.0</span
+          <b>/</b> V1.1</span
         >
       </footer>
     </main>

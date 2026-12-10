@@ -37,7 +37,7 @@ for i in range(30):
     lines.append((d,color))
 for w,alpha in [(7,.04),(3.6,.10),(1.3,.88)]:
     ribbon+=''.join(path(d,c,w,alpha) for d,c in lines)
-save('qix',320,240,ribbon)
+save('ripple',320,240,ribbon)
 
 # Inked grid and registration marks around the CRT glass.
 field='''<defs><radialGradient id="glass" cx=".57" cy=".45" r=".82"><stop stop-color="#151428"/><stop offset=".66" stop-color="#101320"/><stop offset="1" stop-color="#0d1420"/></radialGradient></defs>
@@ -92,11 +92,10 @@ def spark(x,y):
 attract+=player(237,307)+spark(331,19)+spark(781,461)
 save('attract',1000,480,attract)
 save('mark',48,48,'''<path d="M25 4L44 13L33 32L25 28L31 17L20 12Z" fill="#b7a6ff"/><path d="M17 12L28 17L20 31L28 35L22 45L4 36Z" fill="#60eddc"/><path d="M27 24L36 28L28 42L19 38Z" fill="#8e77ed"/>''')
-save('wordmark',174,64,'''<g transform="skewX(-13) translate(13 0)" fill="#f4f3fa" fill-rule="evenodd"><path d="M12 2H48L57 11V41L48 50H37L46 60H31L22 50H10L1 41V12ZM18 13L14 17V35L18 39H39L44 34V18L39 13Z"/><path d="M68 2H81V50H68Z"/><path d="M91 2H108L121 17L137 2H155L130 26L152 50H134L120 34L102 50H84L111 25Z"/></g>''')
 # Native UI pictograms do not rely on the host having a symbol font installed.
 save('heart',18,16,'<path fill="#ffffff" d="M1 2h2V0h4v2h4V0h4v2h2v6h-2v2h-2v2h-2v2H9v2H8v-2H6v-2H4v-2H2V8H0V2Z"/>')
 save('key-player',24,24,path('M12 2L22 12L12 22L2 12Z','#6af1da',1.7) + path('M12 7L17 12L12 17L7 12Z','none',0,1,'#9affdf'))
-save('key-qix',24,24,path('M2 12L9 5L14 18Z M6 12L13 3L14 18Z M9 13L18 6L14 18Z M12 13L22 10L14 18Z','#ff8ad0',1.3))
-save('key-sparx',24,24,spark(12,12))
+save('key-ripple',24,24,path('M2 12L9 5L14 18Z M6 12L13 3L14 18Z M9 13L18 6L14 18Z M12 13L22 10L14 18Z','#ff8ad0',1.3))
+save('key-spark',24,24,spark(12,12))
 save('key-territory',24,24,path('M3 3H21V21H3Z M3 8L8 3M3 14L14 3M3 20L20 3M8 21L21 8M14 21L21 14','#b499ff',1.5))
 print('Original arcade artwork generated in', OUT)

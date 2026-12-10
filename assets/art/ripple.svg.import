@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dv1hx5r5i62yf"
-path="res://.godot/imported/key-sparx.svg-23ae069725794b93da90202263fd7c37.ctex"
+uid="uid://b0tqa15f21ksg"
+path="res://.godot/imported/ripple.svg-74a052353651566d37b6d8aaf52ed009.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/key-sparx.svg"
-dest_files=["res://.godot/imported/key-sparx.svg-23ae069725794b93da90202263fd7c37.ctex"]
+source_file="res://assets/art/ripple.svg"
+dest_files=["res://.godot/imported/ripple.svg-74a052353651566d37b6d8aaf52ed009.ctex"]
 
 [params]
 

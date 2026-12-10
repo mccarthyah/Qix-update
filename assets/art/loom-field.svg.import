@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0tqa15f21ksg"
-path="res://.godot/imported/qix.svg-6609912aac5ccd441be095ebafc0be6b.ctex"
+uid="uid://cjfq2v0px5dd3"
+path="res://.godot/imported/loom-field.svg-6caf5179c8b6520ed782f64c859f5d2d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/qix.svg"
-dest_files=["res://.godot/imported/qix.svg-6609912aac5ccd441be095ebafc0be6b.ctex"]
+source_file="res://assets/art/loom-field.svg"
+dest_files=["res://.godot/imported/loom-field.svg-6caf5179c8b6520ed782f64c859f5d2d.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

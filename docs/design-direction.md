@@ -1,6 +1,6 @@
 # Independent design brief — bank the wake
 
-**Status: proposal, not a shipped mode or a chosen title.** The existing cabinet is the territory-capture prototype. Decide whether the new driving loop is fun before changing the public name or replacing that mode.
+**Behavioral brief · 2026-12-10.** Implemented as the **Wake Duel** playtest, alongside the original **Free Trace** control mode. *Wakewright* is the cabinet's working title for the experiment; a permanent name and any clearance decision are still open. [Play](https://mccarthyah.github.io/Qix-update/) · [Controls and checks](../README.md) · [Asset register](asset-provenance.md)
 
 ## The hook
 
@@ -19,9 +19,13 @@ For example, a rival is sweeping east. Turn north from the bottom rail, cut west
 
 A visual direction that stands on its own: an overhead **electric loom**. A shuttle lays filament, open wakes look taut and bright, and banked territory fills with woven hatching. Stretch a plucked-string tone as a cut gets longer; resolve it into a chord when the cut banks. No motorcycle silhouette, film costume, franchise terminology, recognizable score, or copied arena layout is needed.
 
-### Fit with the existing Godot code
+### Implementation and playtest
 
-Keep the current mode as a control in playtests. A separate ruleset can reuse the independently written vertex/edge grid and the flood-fill concept in `game/run.gd`. Add a fixed movement clock, one buffered turn per rider, and a table of wake edges with expiry ticks. Keep transient collision edges separate from the ownership walls. Test head-on collisions, both heads swapping edges in the same tick, a crash on the last edge before banking, and captures on either side of the rival. Build AI around local steering and clearance first; multiplayer can wait.
+`game/lattice_run.gd` owns the 96 × 44 cell grid and capture flood. `game/wake_run.gd` advances both riders by one edge at 14 beats per second. Each beat expires old rival strands, reads both proposed moves against the **same** snapshot, resolves hits, then moves the survivors and tests a latch. The flood starts at the rival's new vertex, or its last free vertex when stopped. Rival strands last 42 beats; an impact stalls the rival for 16 beats before it tries a free exit. Woven cells do not unweave.
+
+`tests/wake_suite.gd` exercises the collision and ownership examples above; `tests/run_tests.gd` retains the comparison mode's regression checks. The starting speed, trail lifetime and stall length are playtest parameters, not new progression systems.
+
+**Questions for a first session:** Can you tell when it is safe to cross a fading wake? After your first bank, can you spot a new place to launch? Does the moving rival change which cut you attempt? Try Free Trace on the same cabinet to compare; the two scoreboards are deliberately separate.
 
 ## Working-title shortlist
 
@@ -33,11 +37,11 @@ Keep the current mode as a control in playtests. A separate ruleset can reuse th
 | **Margin Burn** | Short, fast, and less craft-themed; puts the emphasis on racing the edge. |
 | **Cutline Relay** | A sportier identity in which each bank sets up your next run. |
 
-These are brainstorming candidates, **not** trademark-, storefront-, or domain-cleared names. Once a title is chosen, replace the prototype wordmark, named enemies, web/native UI text, export metadata and filenames together. Check name availability before a public rebrand; plan the save-directory migration so a title change doesn't wipe local records.
+These are brainstorming candidates, **not** trademark-, storefront-, or domain-cleared names. The playtest uses original lettering, terminology and a migrated profile. Check name availability before a permanent public rebrand.
 
 ## Independent-development boundaries
 
 - Start new work from a dated, behavior-level brief like this one: inputs, state changes, outcomes, and observable tests. Keep possible inspirations separate from implementation inputs. Don't work from another game's source, disassembly, ROMs, extracted tables, audio, sprites, traced screenshots, or level geometry.
 - Create new terminology, silhouettes, audio cues, field designs, and marketing copy. Keep editable generators or source files for original assets. For contributions, record **who made it, its source, its license/permission if third-party, and where it is used**. Don't add assets of uncertain origin.
-- **Existing provenance:** the initial design discussion used a public gameplay description of the 1981 arcade game. The simulation is in `game/`; the vector art and sound generators are `tools/make_art.py` and `tools/make_sounds.py`. The engine is Godot (MIT and bundled third-party notices in `licenses/`); the licensed fonts have OFL notices in `assets/fonts/`. Keep those notices with exports.
+- **Existing provenance:** the initial design discussion used a public gameplay description of the 1981 arcade game. The simulation is in `game/`; the vector art and sound generators are `tools/make_art.py`, `tools/make_loom_art.py` and `tools/make_sounds.py`. The engine is Godot (MIT and bundled third-party notices in `licenses/`); the licensed fonts have OFL notices in `assets/fonts/`. Keep those notices with exports.
 - Independent authorship is not the same as proof of a formal, historically segregated clean room. Do not claim the original prototype went through a two-team process. If formal separation is required, use a documented specification-only handoff and independent implementers **before** work on the new ruleset. A new name alone is not clearance.

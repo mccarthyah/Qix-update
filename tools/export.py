@@ -42,7 +42,7 @@ def main():
     if args.platform in ("windows", "all"):
         windows = BUILD / "windows"
         windows.mkdir(parents=True, exist_ok=True)
-        exe = windows / "Qix-Neon-Edition.exe"
+        exe = windows / "Wakewright.exe"
         subprocess.run(godot + ["--export-release", "Windows Desktop", str(exe)], check=True)
         if not exe.is_file():
             raise SystemExit("Windows executable was not created")

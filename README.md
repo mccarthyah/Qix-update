@@ -1,29 +1,27 @@
-# QIX: Neon Edition
+# Wakewright — playable experiment
 
-A playable, original-art reimagining of the territory-capture arcade game, built in **Godot 4.7.2** for the web and Windows x64. The animated wireframe Qix, simulation, collision detection, sound effects, and local records are all implemented in Godot. The browser cabinet adds responsive HTML controls around the real WebAssembly export; there is no separate JavaScript game.
+**[Play in your browser](https://mccarthyah.github.io/Qix-update/)** · [Build checks](https://github.com/mccarthyah/Qix-update/actions/workflows/arcade.yml) · [Design brief](docs/design-direction.md)
 
-**[Play the web cabinet](https://mccarthyah.github.io/Qix-update/)** · **[Build checks](https://github.com/mccarthyah/Qix-update/actions/workflows/arcade.yml)**
+Your trail is an obstacle until you bring it home. Then it becomes the road. **Wake Duel** is a single-player territory race on an electric loom: one arena, one speed, one rival. **Free Trace** keeps the original stop-and-draw capture game alongside it for comparison. *Wakewright* is the working title for this playtest, not a final or cleared name.
 
-The published game is the original territory-capture prototype. See the [independent design brief](docs/design-direction.md) for the proposed continuous-motion trail mode, new title candidates, and asset-provenance rules. The proposed mode and names are not in the current release.
+Both modes run in **Godot 4.7.2** on Windows x64 and the Web. The browser cabinet sends inputs to the same Godot model and displays its scores; it is not a JavaScript reimplementation.
 
-## Play
+## Make your first cut
 
-1. Press **Enter** or **Start game**. The patterned standby field is an attract screen; a new run starts with an empty field and three lives.
-2. Move the mint diamond along the rim. Hold **Space** and move into the field to draw a trail. You can release Space after leaving safety.
-3. Return to the rim or captured territory. The area **not containing the Qix** fills in and earns points. Protect the entire exposed trail, avoid crossing it, and stay away from the amber Sparx patrolling the rim.
-4. Claim **75%** to advance. Each sector increases the challenge. A capture earns one point per cell times the sector number; an entirely slow-drawn line is worth double. Clearing a sector awards a further 500 points times the sector number.
+1. Select **Wake Duel** and **Launch duel** (or press **Enter**). Your mint shuttle starts coasting right on the bottom rail. It takes corners on its own.
+2. Tap **↑**, let it travel a few beats, tap **←**, then **↓**. There is no draw button and you cannot stop or instantly reverse. On a touchscreen, tap the direction pad with one finger.
+3. Latch onto the rail at a **different** point. The region the rival can't reach becomes woven ground. Its perimeter is a safe rail: ride it to launch the next cut from farther inside the field.
+4. Watch the amber rider. Both heads can hit either live wake. An impact costs **you** a life or stalls **the rival**; a rival hitting your cut doesn't erase it. A head-on tie or edge swap hits both riders. Broken segments of the rival's wake are ageing, but still solid until they disappear. They never decide who owns ground.
 
-| Control                   | Action                                                                                   |
-| ------------------------- | ---------------------------------------------------------------------------------------- |
-| Arrow keys / WASD         | Move in four directions                                                                  |
-| Space + direction         | Leave the rim and draw                                                                   |
-| Shift + Space + direction | Precision draw: slower movement, double points; keep Shift held for the whole cut        |
-| Enter                     | Start, pause/resume, reconnect, advance, or replay                                       |
-| P / Esc                   | Pause or resume (Esc closes an open dialog or exits fullscreen first)                    |
-| M / F / R                 | Toggle audio / fullscreen / confirm a restart                                            |
-| Touchscreen web           | Hold **Draw** or **2× draw** with one finger and steer on the direction pad with another |
+Bank **75%** before losing three lives to win. A bank scores one point per newly owned cell; finishing the duel adds 500. The field key and **How to play** change with the mode.
 
-The best score and sound preference persist locally. Finished and restarted runs populate a five-entry records table. No account or server is needed. Switching away pauses the game. Browser storage is origin-specific; private browsing and clearing site data may erase records.
+### Free Trace
+
+Select **Free Trace** above the arena. Move the tracer with **WASD / arrows**; hold **Space** to leave safety. Return to the rim or claimed land to bank the region without the roaming ripple. The ripple can cut an exposed line, and sparks patrol the outside rim. Hold **Shift + Space** for an entire cut to draw slower and score double. On touch, hold **Draw** or **2× draw** while steering with the other hand. Capturing 75% advances a sector; scores and the 500-point clear bonus scale with the sector number.
+
+**Shared controls:** **Enter** starts, continues or replays. **P / Esc** pauses or resumes; **M** toggles sound, **F** fullscreen, **R** opens restart confirmation. Opening a guide or records panel, or losing focus, pauses a live run. Changing mode during a run asks for confirmation.
+
+Each mode has its own personal best and top five. Finished runs and runs ended by restart or mode change are recorded locally. The selected mode and mute preference persist. A v1 profile is imported into **Free Trace**, not mixed into duel scores. No account or server is needed; browser records are local to the origin and may be erased by private browsing or clearing site data.
 
 ## Run in Godot
 
@@ -41,7 +39,7 @@ python -m http.server 8000 --directory build/web
 Open `http://localhost:8000` to play. Serve the web export over HTTP(S), not `file://`. The production cabinet uses relative paths and single-threaded WebAssembly with WebGL 2, so it works under a GitHub Pages project URL without COOP/COEP headers.
 
 - **Web:** publish the **entire** `build/web/` directory, including `engine/`. `index.html` is the accessible web cabinet.
-- **Windows (local build):** run `python tools/export.py windows`, then launch `build/windows/Qix-Neon-Edition.exe`; the game pack is embedded. Keep the exported graphics libraries and license notices beside it. There is no hosted Windows download.
+- **Windows (local build):** run `python tools/export.py windows`, then launch `build/windows/Wakewright.exe`; the game pack is embedded. Keep the exported graphics libraries and license notices beside it. There is no hosted Windows download.
 - For an editor installed outside PATH, pass `--godot "/path/to/godot"` or set `GODOT_BIN`.
 - The **Web** and **Windows Desktop** presets also work in Godot's Export dialog. The Web preset alone produces a standalone Godot-native UI; `tools/export.py` additionally packages the responsive browser shell.
 
@@ -62,25 +60,27 @@ godot --headless --import
 godot --headless --script tests/run_tests.gd
 ```
 
-The simulation suite checks boundary movement, exact flood-fill area, repeat captures, precision scoring, enemy and self-trail collisions, respawns, game-over, pause and sector transitions. To test an exported web build with Chromium and Node.js:
+The headless suite covers both rule sets and profile migration. Duel cases include simultaneous head-on hits and edge swaps, a collision on the last edge before banking, stalls, wake expiry, flood-fill on either side of the rival, using a newly built rail, and a full win against the moving rival. To exercise the exported Web game with Chromium and Node.js:
 
 ```sh
 npm ci --prefix tests/browser
 CHROME_BIN=/path/to/chromium npm --prefix tests/browser test
 ```
 
-The browser test serves the actual export under a nested URL without cross-origin isolation. It plays a capture with the keyboard and another with simultaneous touch contacts, checks pause/records/restart/fullscreen, and verifies that the best score and mute preference survive a reload.
+The browser test plays the **real WASM** under a nested URL without cross-origin isolation. It banks cuts with keyboard and touch in **both** modes, tests cancel/confirm switching, pause/restart/fullscreen, and reloads separate scoreboards and preferences from local storage.
 
 ## Project map
 
-- `game/run.gd` — renderer-independent lattice simulation. Trails block **edges** between cells; a flood from the Qix identifies the region that must stay open.
-- `game/field.gd` — animated vector renderer and cached territory geometry.
-- `game/main.gd`, `game/native.gd` — input, audio, persistence, native UI, and the small web bridge.
-- `web/` — responsive cabinet, accessible dialogs, keyboard and multitouch controls, locally bundled fonts.
-- `assets/`, `tools/make_art.py`, `tools/make_sounds.py` — original artwork and synthesized cues. Regeneration is optional.
+- `game/lattice_run.gd` — shared vertex/edge grid, ownership flood, scoring and run lifecycle.
+- `game/wake_run.gd` — fixed beats, simultaneous move resolution, queued steering, rival and expiring wake. Rival strands never enter the ownership walls array.
+- `game/run.gd` — independently implemented Free Trace rules, precision drawing and boundary patrols.
+- `game/field.gd` — both playfields, interpolated shuttles, age-gapped wakes and cached territory geometry.
+- `game/main.gd`, `game/profile.gd`, `game/native.gd` — input/audio, local ledgers, native cabinet and web bridge.
+- `web/` — responsive HTML cabinet, dialogs, keyboard/touch controls and locally served fonts.
+- `assets/`, `tools/make_{art,loom_art,sounds}.py` — original vector artwork and synthesized cues with editable generators. Regeneration is optional.
 
-## Credits
+## Provenance
 
-Inspired by [Qix](https://en.wikipedia.org/wiki/Qix), the 1981 arcade game by Randy and Sandy Pfeiffer, published by Taito. This is an independent homage, not an official Taito release. No original game code, sounds, sprites, or cabinet art are used.
+The [dated brief](docs/design-direction.md) records the behavior-level design inputs and clean-room boundaries. The earlier capture prototype was inspired by a [public description of Qix](https://en.wikipedia.org/wiki/Qix); no original arcade or film code, assets, soundtrack or level data were used. This is an independent project, not an official release or a claim of a formal two-team clean room.
 
-Godot is MIT-licensed; its notices are in `licenses/`. Chakra Petch, DM Sans, and IBM Plex Mono are used under the SIL Open Font License; notices are in `assets/fonts/` and included with both exports. Web fonts are locally served Latin subsets, with cabinet-specific internal family names.
+The [asset register](docs/asset-provenance.md) identifies original work, third-party authors, sources and licenses. Godot notices and the licensed fonts' OFLs accompany both exports.

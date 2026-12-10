@@ -84,38 +84,74 @@ async function main() {
         "No COOP/COEP needed",
       );
     }
+    async function state(p, expected) {
+      await p
+        .locator(`#status[data-state="${expected}"]`)
+        .waitFor({ timeout: 8000 });
+    }
+    async function screenshot(p, name) {
+      if (process.env.SCREENSHOTS)
+        await p.screenshot({
+          path: path.join(process.env.SCREENSHOTS, name),
+          fullPage: true,
+        });
+    }
+    async function scoreAfterBank(p) {
+      await p.waitForFunction(
+        () => Number(document.querySelector("#score").textContent) > 0,
+        null,
+        { timeout: 8000 },
+      );
+      return Number(await p.locator("#score").textContent());
+    }
+    // No synthetic game ticks or bridge callbacks. These taps end well before
+    // the next turn; the exported model has to keep moving on its own.
+    async function duelCut(p, tapDirection) {
+      await tapDirection("ArrowUp");
+      await p.locator('#status[data-live="true"]').waitFor({ timeout: 5000 });
+      await wait(250);
+      await tapDirection("ArrowLeft");
+      await wait(400);
+      await tapDirection("ArrowDown");
+      const points = await scoreAfterBank(p);
+      assert.equal(
+        await p.locator("#level").innerText(),
+        "01",
+        "One duel bank",
+      );
+      assert.equal(await p.locator("#status").innerText(), "ON RAIL");
+      return points;
+    }
+    async function changeMode(p, mode, confirm, touch = false) {
+      const click = touch ? "tap" : "click";
+      await p.locator(`[data-mode-choice="${mode}"]`)[click]();
+      if (confirm) {
+        await state(p, "paused");
+        await p
+          .getByRole("button", { name: "Change mode", exact: true })
+          [click]();
+      }
+      await state(p, "ready");
+      assert.equal(await p.locator("body").getAttribute("data-mode"), mode);
+      assert.equal(
+        await p
+          .locator(`[data-mode-choice="${mode}"]`)
+          .getAttribute("aria-pressed"),
+        "true",
+      );
+    }
     await ready(page);
     assert.equal(await page.locator("#status").innerText(), "STANDBY");
-    if (process.env.SCREENSHOTS)
-      await page.screenshot({
-        path: path.join(process.env.SCREENSHOTS, "cabinet.png"),
-        fullPage: true,
-      });
+    assert.equal(await page.locator("body").getAttribute("data-mode"), "wake");
+    await screenshot(page, "cabinet.png");
     await page
       .getByRole("button", { name: "How to play", exact: true })
       .click();
-    assert.ok(await page.getByRole("dialog").isVisible());
+    assert.match(await page.getByRole("dialog").innerText(), /Wake Duel/);
     await page.getByRole("button", { name: "Got it" }).click();
     await page.locator("#primary").click();
-    await page.waitForFunction(
-      () => document.querySelector("#status").dataset.state === "playing",
-    );
-    // A small U cut on the bottom edge, far from the first enemy spawn.
-    await page.keyboard.down("Space");
-    for (const [key, duration] of [
-      ["ArrowUp", 300],
-      ["ArrowLeft", 400],
-      ["ArrowDown", 650],
-    ]) {
-      await page.keyboard.down(key);
-      await wait(duration);
-      await page.keyboard.up(key);
-    }
-    await page.keyboard.up("Space");
-    await page.waitForFunction(
-      () => Number(document.querySelector("#score").textContent) > 0,
-    );
-    const points = Number(await page.locator("#score").textContent());
+    await state(page, "playing");
+    const points = await duelCut(page, (key) => page.keyboard.press(key));
     await page.keyboard.press("p");
     assert.equal(await page.locator("#status").innerText(), "PAUSED");
     const clock = await page.locator("#timer").textContent();
@@ -176,9 +212,105 @@ async function main() {
       1,
       "Run history survives reload",
     );
+    await page.getByRole("button", { name: "Back to cabinet" }).click();
+    await page.locator("#primary").click();
+    await page.getByRole("button", { name: "Free Trace", exact: true }).click();
+    await state(page, "paused");
+    await page
+      .getByRole("button", { name: "Keep playing", exact: true })
+      .click();
+    await state(page, "playing");
+    assert.equal(
+      await page.locator("body").getAttribute("data-mode"),
+      "wake",
+      "Cancelled switch resumes the same duel",
+    );
+    await changeMode(page, "trace", true);
+    assert.equal(
+      Number(await page.locator("#best").textContent()),
+      0,
+      "No duel scores in Free Trace",
+    );
+    await page
+      .getByRole("button", { name: "How to play", exact: true })
+      .click();
+    assert.match(await page.getByRole("dialog").innerText(), /Precision draw/);
+    await page.getByRole("button", { name: "Got it" }).click();
+    await page.locator("#primary").click();
+    await page.keyboard.down("Space");
+    for (const [key, duration] of [
+      ["ArrowUp", 300],
+      ["ArrowLeft", 400],
+      ["ArrowDown", 650],
+    ]) {
+      await page.keyboard.down(key);
+      await wait(duration);
+      await page.keyboard.up(key);
+    }
+    await page.keyboard.up("Space");
+    const tracePoints = await scoreAfterBank(page);
+    await changeMode(page, "wake", true);
+    assert.equal(
+      Number(await page.locator("#best").textContent()),
+      points,
+      "Switching restores the duel ledger",
+    );
+    await changeMode(page, "trace", false);
+    // Godot schedules its IndexedDB flush on the next engine frame. Wait for
+    // the real write rather than unloading the WASM on the same input event.
+    await page.waitForFunction(
+      () =>
+        new Promise((resolve, reject) => {
+          const open = indexedDB.open("/userfs");
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const read = db
+              .transaction("FILE_DATA")
+              .objectStore("FILE_DATA")
+              .get("/userfs/godot/app_userdata/Wakewright/vector_arcade.cfg");
+            read.onsuccess = () => {
+              db.close();
+              resolve(
+                new TextDecoder()
+                  .decode(read.result?.contents)
+                  .includes('mode="trace"'),
+              );
+            };
+            read.onerror = () => {
+              db.close();
+              reject(read.error);
+            };
+          };
+        }),
+      null,
+      { polling: 100, timeout: 8000 },
+    );
+    await ready(page);
+    assert.equal(
+      await page.locator("body").getAttribute("data-mode"),
+      "trace",
+      "Preferred mode survives reload",
+    );
+    assert.equal(
+      Number(await page.locator("#best").textContent()),
+      tracePoints,
+    );
+    await page.getByRole("button", { name: "Records", exact: true }).click();
+    assert.equal(
+      await page.locator(".records-table tbody tr").count(),
+      1,
+      "Switching a run records it under the outgoing mode only",
+    );
+    assert.equal(
+      Number(
+        await page.locator(".records-table tbody tr td").nth(1).innerText(),
+      ),
+      tracePoints,
+    );
     await context.close();
     console.log(
-      "Desktop: capture, pause, audio, records, restart, fullscreen, blur, and persistence passed.",
+      "Desktop: tap-to-bank duel, classic draw, guides, cancelled/confirmed switches, pause, fullscreen, blur and separate persistent records passed.",
     );
 
     const mobile = await browser.newContext({
@@ -197,11 +329,22 @@ async function main() {
       ),
       "No horizontal overflow",
     );
-    if (process.env.SCREENSHOTS)
-      await touch.screenshot({
-        path: path.join(process.env.SCREENSHOTS, "touch.png"),
-        fullPage: true,
-      });
+    await screenshot(touch, "touch.png");
+    assert.equal(
+      await touch.locator(".touch-draw").isVisible(),
+      false,
+      "Auto-drive needs no draw button",
+    );
+    await touch.locator("#primary").tap();
+    await state(touch, "playing");
+    await duelCut(touch, (key) => touch.locator(`[data-key="${key}"]`).tap());
+    assert.equal(
+      await touch.locator(".held").count(),
+      0,
+      "A tap steers without sticking",
+    );
+    await changeMode(touch, "trace", true, true);
+    assert.ok(await touch.locator(".touch-draw").isVisible());
     await touch.locator("#primary").tap();
     const cdp = await mobile.newCDPSession(touch);
     async function center(code, id) {
@@ -235,7 +378,7 @@ async function main() {
     await mobile.close();
     assert.deepEqual(errors, [], "No script or renderer errors");
     console.log(
-      "Touch: two-finger territory capture passed. Real single-thread Godot web export OK.",
+      "Touch: one-finger duel steering and two-finger Free Trace capture passed. Real single-thread Godot web export OK.",
     );
   } finally {
     if (browser) await browser.close();

@@ -6,7 +6,10 @@ const MONO = preload("res://assets/fonts/mono.ttf")
 const ICON = preload("res://assets/art/mark.svg")
 const TITLE = preload("res://assets/art/wordmark.svg")
 const HEART = preload("res://assets/art/heart.svg")
-const KEY_ICONS := [preload("res://assets/art/key-player.svg"), preload("res://assets/art/key-qix.svg"), preload("res://assets/art/key-sparx.svg"), preload("res://assets/art/key-territory.svg")]
+const KEY_ICONS := [preload("res://assets/art/key-player.svg"), preload("res://assets/art/key-ripple.svg"), preload("res://assets/art/key-spark.svg"), preload("res://assets/art/key-territory.svg")]
+const DUEL_ICONS := [preload("res://assets/art/key-shuttle.svg"), preload("res://assets/art/key-rival.svg"), preload("res://assets/art/key-wake.svg"), preload("res://assets/art/key-weave.svg")]
+const DUEL_KEY := [["Shuttle", "Your rider"], ["Rival", "Opposing rider"], ["Wake", "Live hazard"], ["Weave", "Banked ground"]]
+const TRACE_KEY := [["Tracer", "Your cursor"], ["Ripple", "Roaming threat"], ["Spark", "Boundary patrol"], ["Territory", "Captured area"]]
 const MINT := Color("62eed8")
 const WHITE := Color("edecf6")
 const MUTED := Color("a1a3b9")
@@ -18,6 +21,12 @@ var page := Control.new()
 var modal: ColorRect
 var data := {}
 var reads := {}
+var key_tiles: Array[Panel] = []
+var key_icons: Array[TextureRect] = []
+var key_names: Array[Label] = []
+var key_captions: Array[Label] = []
+var mode_buttons := {}
+var switch_to := ""
 var life_icons: Array[TextureRect] = []
 var primary_button: Button
 var mute_button: Button
@@ -62,12 +71,15 @@ func _button(parent: Control, text: String, r: Rect2, action: Callable, accent: 
 	btn.add_theme_font_override("font", DISPLAY)
 	btn.add_theme_font_size_override("font_size", 15)
 	btn.add_theme_color_override("font_color", Color("0e2427") if accent else WHITE)
+	btn.add_theme_color_override("font_focus_color", Color("0e2427") if accent else WHITE)
 	btn.add_theme_color_override("font_hover_color", Color("0e2427") if accent else MINT)
 	btn.add_theme_stylebox_override("normal", _style(MINT if accent else Color("1c1f2e"), MINT if accent else BORDER, 5))
 	btn.add_theme_stylebox_override("hover", _style(MINT.lightened(.15) if accent else Color("2a2c40"), MINT if accent else Color("53556c"), 5))
 	btn.add_theme_stylebox_override("pressed", _style(MINT.darkened(.12) if accent else BG, MINT, 5))
 	btn.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	btn.pressed.connect(action)
+	btn.pressed.connect(func():
+		btn.release_focus() # After activation, Enter belongs to the game again.
+		action.call())
 	_place(parent, btn, r)
 	return btn
 
@@ -92,15 +104,17 @@ func setup(field: Control) -> void:
 	_button(page, "How to play", Rect2(584, 13, 115, 34), func(): open_dialog("guide"))
 	_button(page, "Records", Rect2(711, 13, 92, 34), func(): open_dialog("records"))
 	mute_button = _button(page, "Sound on", Rect2(1061, 13, 116, 34), func(): command.emit("mute"))
-	_label(page, "//  ARCADE SERIES     /     NO. 001", Vector2(39, 77), 11, MINT, true)
-	_texture(page, TITLE, Rect2(36, 100, 148, 55))
-	var badge := _box(page, Rect2(207, 111, 128, 25), Color("292136"), Color("674870"))
-	_label(badge, "NEON EDITION", Vector2(12, 4), 12, Color("dda4e6"), true)
-	_label(page, "Draw lines. Claim territory. Outsmart the Qix.", Vector2(39, 160), 16, MUTED)
+	_label(page, "//  ARCADE PLAYTEST   /     NO. 001", Vector2(39, 77), 11, MINT, true)
+	_texture(page, TITLE, Rect2(37, 104, 336, 43))
+	var badge := _box(page, Rect2(392, 111, 135, 25), Color("302724"), Color("685046"))
+	_label(badge, "ELECTRIC LOOM", Vector2(12, 4), 12, Color("e6ba9a"), true)
+	reads.subtitle = _label(page, "Ride the rail. Weave a wake. Bring it home.", Vector2(39, 160), 16, MUTED)
 	_label(page, "PERSONAL BEST", Vector2(1048, 103), 11, MUTED, true)
 	reads.best = _label(page, "000000", Vector2(1048, 121), 23, WHITE, true)
 	var cabinet := _box(page, Rect2(38, 203, 849, 506))
-	_label(cabinet, "+   Playfield", Vector2(18, 10), 17)
+	reads.arena = _label(cabinet, "+   Loom arena", Vector2(18, 10), 17)
+	mode_buttons.wake = _button(cabinet, "Wake Duel", Rect2(388, 7, 113, 30), func(): select_mode("wake"))
+	mode_buttons.trace = _button(cabinet, "Free Trace", Rect2(505, 7, 113, 30), func(): select_mode("trace"))
 	reads.status = _label(cabinet, "STANDBY", Vector2(702, 15), 11, MINT, true)
 	_place(cabinet, field, Rect2(1, 44, 847, 405))
 	primary_button = _button(cabinet, "Start game", Rect2(17, 459, 140, 36), func(): command.emit("primary"), true)
@@ -112,7 +126,7 @@ func setup(field: Control) -> void:
 	_label(stats, "Run telemetry", Vector2(20, 13), 19)
 	_label(stats, "SCORE", Vector2(20, 57), 11, MUTED, true)
 	reads.score = _label(stats, "000000", Vector2(18, 68), 38, WHITE, true)
-	_label(stats, "LEVEL", Vector2(20, 127), 11, MUTED, true)
+	reads.metric = _label(stats, "BANKS", Vector2(20, 127), 11, MUTED, true)
 	_label(stats, "LIVES", Vector2(154, 127), 11, MUTED, true)
 	reads.level = _label(stats, "01", Vector2(20, 142), 23, WHITE, true)
 	for i in 3:
@@ -125,18 +139,18 @@ func setup(field: Control) -> void:
 	meter = ColorRect.new()
 	meter.color = MINT
 	_place(track, meter, Rect2(0, 0, 0, 7))
-	_label(stats, "Capture 75% to advance.", Vector2(20, 234), 13, MUTED)
+	reads.goal = _label(stats, "Bank 75% to win the duel.", Vector2(20, 234), 13, MUTED)
 	var legend := _box(page, Rect2(905, 486, 273, 223))
 	_label(legend, "Field key", Vector2(20, 13), 19)
-	var entries := [["Player", "Your tracer", "173034", "294748"], ["Qix", "Roaming threat", "312235", "4b314b"], ["Sparx", "Boundary patrol", "322b25", "493e31"], ["Territory", "Captured area", "29233b", "40344f"]]
-	for i in entries.size():
+	for i in 4:
 		var y := 54 + i * 40
-		var tile := _box(legend, Rect2(18, y - 2, 26, 26), Color(entries[i][2]), Color(entries[i][3]))
-		_texture(tile, KEY_ICONS[i], Rect2(4, 4, 18, 18))
-		_label(legend, entries[i][0], Vector2(54, y), 16)
-		_label(legend, entries[i][1], Vector2(132, y + 2), 13, MUTED)
+		var tile := _box(legend, Rect2(18, y - 2, 26, 26))
+		key_tiles.append(tile)
+		key_icons.append(_texture(tile, DUEL_ICONS[i], Rect2(4, 4, 18, 18)))
+		key_names.append(_label(legend, DUEL_KEY[i][0], Vector2(54, y), 16))
+		key_captions.append(_label(legend, DUEL_KEY[i][1], Vector2(132, y + 2), 13, MUTED))
 	_label(page, "CONTROLS", Vector2(40, 732), 11, MINT, true)
-	_label(page, "W A S D / Arrows   Move       SPACE   Draw       SHIFT + SPACE   Precision       P   Pause", Vector2(139, 731), 12, MUTED, true)
+	reads.controls = _label(page, "W A S D / Arrows   Move       SPACE   Draw       SHIFT + SPACE   Precision       P   Pause", Vector2(139, 731), 12, MUTED, true)
 	state_message = _label(cabinet, "", Vector2(95, 172), 24)
 	state_message.size = Vector2(660, 112)
 	state_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -150,23 +164,51 @@ func _fit() -> void:
 	page.scale = Vector2.ONE * factor
 	page.position = (size - STAGE * factor) * .5
 
+func select_mode(mode: String) -> void:
+	if mode == data.mode: return
+	if data.state in ["ready", "victory", "game_over"]: command.emit("mode_" + mode)
+	else:
+		switch_to = mode
+		open_dialog("switch")
+
 func sync(snapshot: Dictionary) -> void:
+	var mode_changed: bool = data.get("mode", "") != snapshot.mode
 	data = snapshot
+	var duel: bool = data.mode == "wake"
+	if mode_changed:
+		for mode in mode_buttons:
+			var btn: Button = mode_buttons[mode]
+			btn.add_theme_stylebox_override("normal", _style(Color("1b3636") if mode == data.mode else PANEL, Color("34625b") if mode == data.mode else BORDER, 4))
+			btn.add_theme_color_override("font_color", MINT if mode == data.mode else MUTED)
+		var entries := DUEL_KEY if duel else TRACE_KEY
+		var colors := [Color("193534"), Color("382b27") if duel else Color("38273b"), Color("2f2940") if duel else Color("382f25"), Color("25323c")]
+		for i in 4:
+			key_tiles[i].add_theme_stylebox_override("panel", _style(colors[i], colors[i].lightened(.1), 4))
+			key_icons[i].texture = DUEL_ICONS[i] if duel else KEY_ICONS[i]
+			key_names[i].text = entries[i][0]
+			key_captions[i].text = entries[i][1]
+		reads.arena.text = "+   Loom arena" if duel else "+   Trace field"
+		reads.subtitle.text = "Ride the rail. Weave a wake. Bring it home." if duel else "Draw at your own pace. Bring the line back to safety."
+		reads.controls.text = "W A S D / Arrows   Tap to steer       AUTO-DRIVE   Always moving       P   Pause" if duel else "W A S D / Arrows   Move       SPACE   Draw       SHIFT + SPACE   Precision       P   Pause"
+		reads.metric.text = "BANKS" if duel else "LEVEL"
+		reads.goal.text = "Bank 75% to win the duel." if duel else "Capture 75% to advance."
 	reads.score.text = "%06d" % data.score
 	reads.best.text = "%06d" % data.best
-	reads.level.text = "%02d" % data.level
+	reads.level.text = "%02d" % (data.banks if duel else data.level)
 	for i in life_icons.size():
 		life_icons[i].modulate = Color("f28dad") if i < data.lives else Color("443140")
-	reads.coverage.text = "%d%%" % data.coverage
+	var percent := String.num(data.coverage, 1).trim_suffix(".0") + "%"
+	reads.coverage.text = percent
 	meter.size.x = 232 * data.coverage / 100.0
 	reads.time.text = "%02d:%02d" % [int(data.elapsed) / 60, int(data.elapsed) % 60]
-	reads.status.text = {"ready":"STANDBY", "playing":"IN PLAY", "paused":"PAUSED", "life_lost":"SIGNAL LOST", "sector_clear":"SECTOR CLEAR", "game_over":"GAME OVER"}[data.state]
-	primary_button.text = {"ready":"Start game", "playing":"Pause game", "paused":"Resume game", "life_lost":"Continue", "sector_clear":"Next sector", "game_over":"Play again"}[data.state]
+	reads.status.text = {"ready":"STANDBY", "playing":"IN PLAY", "paused":"PAUSED", "life_lost":"SIGNAL LOST", "sector_clear":"SECTOR CLEAR", "victory":"LOOM SECURED", "game_over":"GAME OVER"}[data.state]
+	if duel and data.state == "playing": reads.status.text = "WAKE LIVE" if data.live else "ON RAIL"
+	primary_button.text = {"ready":"Launch duel" if duel else "Start game", "playing":"Pause game", "paused":"Resume game", "life_lost":"Continue", "sector_clear":"Next sector", "victory":"New duel", "game_over":"Play again"}[data.state]
 	mute_button.text = "Sound off" if data.muted else "Sound on"
-	reads.hint.text = "HOLD SPACE TO DRAW" if data.state == "playing" else "PRESS ENTER"
-	restart_button.visible = data.state not in ["ready", "game_over"]
+	reads.hint.text = (("STEER BACK TO A RAIL" if data.live else "TURN INWARD TO CUT") if duel else "HOLD SPACE TO DRAW") if data.state == "playing" else "PRESS ENTER"
+	restart_button.visible = data.state not in ["ready", "game_over", "victory"]
 	state_message.visible = data.state not in ["ready", "playing"]
-	state_message.text = {"ready":"", "playing":"", "paused":"Game paused\nPress Enter to resume", "life_lost":"Signal lost  /  %d lives left\nPress Enter to reconnect" % data.lives, "sector_clear":"Sector cleared  /  +%d bonus\nPress Enter for the next field" % (500 * data.level), "game_over":"Game over  /  %06d points\nPress Enter to play again" % data.score}[data.state]
+	state_message.text = {"ready":"", "playing":"", "paused":"Game paused\nPress Enter to resume", "life_lost":"%s\n%d %s left  /  Press Enter to reconnect" % [data.reason, data.lives, "life" if data.lives == 1 else "lives"], "sector_clear":"Sector cleared  /  +%d bonus\nPress Enter for the next field" % (500 * data.level), "victory":"Loom secured  /  %s banked\nPress Enter for a new duel" % percent, "game_over":"Game over  /  %06d points\nPress Enter to play again" % data.score}[data.state]
 
 func dialog_open() -> bool:
 	return is_instance_valid(modal)
@@ -179,7 +221,7 @@ func close_dialog(resume: bool = true) -> void:
 	resume_after = false
 
 func open_dialog(kind: String) -> void:
-	if dialog_open() or (kind == "restart" and data.state == "ready"): return
+	if dialog_open() or (kind == "restart" and data.state in ["ready", "game_over", "victory"]): return
 	resume_after = data.state == "playing"
 	command.emit("suspend")
 	modal = ColorRect.new()
@@ -187,19 +229,35 @@ func open_dialog(kind: String) -> void:
 	_place(page, modal, Rect2(Vector2.ZERO, STAGE))
 	var card := _box(modal, Rect2(308, 160, 600, 422))
 	_label(card, "VECTOR ARCADE    /    CABINET 001", Vector2(30, 26), 12, MINT, true)
-	_label(card, {"guide":"How to play", "records":"Local records", "restart":"Restart this run?"}[kind], Vector2(29, 57), 33)
+	_label(card, {"guide":"How to play", "records":"Local records", "switch":"Change play mode?", "restart":"Restart this run?"}[kind], Vector2(29, 57), 33)
 	var body := ""
 	if kind == "guide":
-		body = "01   Move along the rim with WASD or the arrow keys.\n\n02   Hold Space and move into the field to draw a trail.\n        Reconnect to the rim or territory to capture an area.\n\n03   Avoid the Qix and the Sparx. Capture 75% to advance.\n\nShift + Space: slow, double-score draw.   P: pause."
+		if data.mode == "wake":
+			body = "01   Your shuttle coasts on the rail and rounds its corners.\n        Tap WASD or an arrow to steer. No instant U-turns.\n\n02   Steer off the rail, then reconnect at a different point.\n        Bank the region without the rival. Its rim is now a rail.\n\n03   Avoid live wakes and head-on collisions. The rider that\n        hits a wake crashes; a stalled rival still protects its side.\n\nBank 75% with three lives. Try Up, Left, Down from the bottom."
+		else: body = "01   Move along the rim with WASD or the arrow keys.\n\n02   Hold Space and move into the field to draw a trail.\n        Reconnect to the rim or territory to capture an area.\n\n03   Avoid the ripple and the sparks. Capture 75% to advance.\n\nShift + Space: slow, double-score draw.   P: pause."
 	elif kind == "records":
-		if data.records.is_empty(): body = "No runs recorded yet.\n\nComplete a run to put your score on the board."
+		body = ("WAKE DUEL" if data.mode == "wake" else "FREE TRACE") + "    /    LOCAL RECORDS\n\n"
+		if data.records.is_empty(): body += "No runs recorded yet.\n\nComplete a run to put your score on the board."
 		for i in data.records.size():
 			var r: Dictionary = data.records[i]
-			body += "%02d        %06d points       Sector %02d       %s\n\n" % [i + 1, r.score, r.level, r.date]
-	else: body = "Your score will be recorded.\nA new run starts at sector 01 with three lives."
-	_label(card, body, Vector2(30, 123), 16, MUTED)
-	_button(card, "Back to cabinet", Rect2(30, 359, 157, 37), func(): close_dialog(), kind != "restart")
-	if kind == "restart":
-		_button(card, "Restart run", Rect2(422, 359, 147, 37), func():
+			var n := int(r.get("banks", 0))
+			var stat: String = "%d %s" % [n, "bank" if n == 1 else "banks"] if data.mode == "wake" else "Sector %02d" % r.level
+			body += "%02d        %06d points       %s       %s\n" % [i + 1, r.score, stat, r.date]
+	elif kind == "switch": body = "Your run will be recorded in its current mode.\nThe other mode will open in standby. Its records are separate."
+	else: body = "Your score will be recorded.\nA new run starts with three lives and an empty field."
+	_label(card, body, Vector2(30, 119), 16, MUTED).add_theme_constant_override("line_spacing", 1)
+	var back := _button(card, "Back to cabinet", Rect2(30, 359, 157, 37), func(): close_dialog(), kind not in ["restart", "switch"])
+	var other := back
+	if kind == "restart" or kind == "switch":
+		var caption := "Restart run" if kind == "restart" else "Change mode"
+		other = _button(card, caption, Rect2(422, 359, 147, 37), func():
 			close_dialog(false)
-			command.emit("restart"), true)
+			command.emit("restart" if kind == "restart" else "mode_" + switch_to), true)
+	# Tab/arrow navigation cannot activate a cabinet control behind the modal.
+	for btn: Button in [back, other]:
+		var next := other if btn == back else back
+		var target := btn.get_path_to(next)
+		btn.focus_next = target
+		btn.focus_previous = target
+		for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]: btn.set_focus_neighbor(side, target)
+	back.grab_focus()
