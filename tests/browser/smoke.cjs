@@ -105,14 +105,27 @@ async function main() {
       );
       return Number(await p.locator("#score").textContent());
     }
+    async function reachLength(p, min) {
+      const handle = await p.waitForFunction(
+        (min) => {
+          const status = document.querySelector("#status");
+          if (status.dataset.state !== "playing")
+            throw new Error(`Cut interrupted: ${status.textContent}`);
+          const n = Number(status.dataset.edges);
+          return n >= min && n;
+        },
+        min,
+        { timeout: 8000 },
+      );
+      return handle.jsonValue();
+    }
     // No synthetic game ticks or bridge callbacks. These taps end well before
     // the next turn; the exported model has to keep moving on its own.
     async function duelCut(p, tapDirection) {
       await tapDirection("ArrowUp");
-      await p.locator('#status[data-live="true"]').waitFor({ timeout: 5000 });
-      await wait(250);
+      const depth = await reachLength(p, 4);
       await tapDirection("ArrowLeft");
-      await wait(400);
+      await reachLength(p, depth + 6);
       await tapDirection("ArrowDown");
       const points = await scoreAfterBank(p);
       assert.equal(
@@ -142,34 +155,46 @@ async function main() {
       );
     }
     async function savedProfile(p, mode, recordedTracePoints) {
-      await p.waitForFunction(
-        ({ mode, points }) =>
-          new Promise((resolve, reject) => {
-            const open = indexedDB.open("/userfs");
-            open.onerror = () => reject(open.error);
-            open.onsuccess = () => {
-              const db = open.result;
-              const request = db
-                .transaction("FILE_DATA")
-                .objectStore("FILE_DATA")
-                .get("/userfs/godot/app_userdata/Wakewright/vector_arcade.cfg");
-              request.onsuccess = () => {
-                db.close();
-                const text = new TextDecoder().decode(request.result?.contents);
-                const trace = text.split("[trace]")[1] || "";
-                resolve(
-                  text.includes(`mode="${mode}"`) &&
-                    trace.includes(`"score": ${points}`),
-                );
+      // waitForFunction polls a synchronous predicate; a Promise is itself
+      // truthy. Await each read before deciding whether the flush is complete.
+      const read = () =>
+        p.evaluate(
+          () =>
+            new Promise((resolve, reject) => {
+              const open = indexedDB.open("/userfs");
+              open.onerror = () => reject(open.error);
+              open.onsuccess = () => {
+                const db = open.result;
+                const req = db
+                  .transaction("FILE_DATA")
+                  .objectStore("FILE_DATA")
+                  .get(
+                    "/userfs/godot/app_userdata/Wakewright/vector_arcade.cfg",
+                  );
+                req.onsuccess = () => {
+                  db.close();
+                  resolve(new TextDecoder().decode(req.result?.contents));
+                };
+                req.onerror = () => {
+                  db.close();
+                  reject(req.error);
+                };
               };
-              request.onerror = () => {
-                db.close();
-                reject(request.error);
-              };
-            };
-          }),
-        { mode, points: recordedTracePoints },
-        { polling: 100, timeout: 12000 },
+            }),
+        );
+      const deadline = Date.now() + 12000;
+      do {
+        const text = await read();
+        const trace = text.split("[trace]")[1] || "";
+        if (
+          text.includes(`mode="${mode}"`) &&
+          trace.includes(`"score": ${recordedTracePoints}`)
+        )
+          return;
+        await wait(100);
+      } while (Date.now() < deadline);
+      assert.fail(
+        `Godot did not flush the ${mode} selection and Free Trace score ${recordedTracePoints}`,
       );
     }
     await ready(page);
@@ -270,17 +295,16 @@ async function main() {
     await page.getByRole("button", { name: "Got it" }).click();
     await page.locator("#primary").click();
     await page.keyboard.down("Space");
-    for (const [key, duration] of [
-      ["ArrowUp", 300],
-      ["ArrowLeft", 400],
-      ["ArrowDown", 650],
-    ]) {
-      await page.keyboard.down(key);
-      await wait(duration);
-      await page.keyboard.up(key);
-    }
-    await page.keyboard.up("Space");
+    await page.keyboard.down("ArrowUp");
+    const depth = await reachLength(page, 4);
+    await page.keyboard.up("ArrowUp");
+    await page.keyboard.down("ArrowLeft");
+    await reachLength(page, depth + 6);
+    await page.keyboard.up("ArrowLeft");
+    await page.keyboard.down("ArrowDown");
     const tracePoints = await scoreAfterBank(page);
+    await page.keyboard.up("ArrowDown");
+    await page.keyboard.up("Space");
     await changeMode(page, "wake", true);
     assert.equal(
       Number(await page.locator("#best").textContent()),
@@ -359,24 +383,20 @@ async function main() {
       return { x: r.x + r.width / 2, y: r.y + r.height / 2, id };
     }
     // Real simultaneous touch contacts on Draw + D-pad, including pointer release.
-    for (const [key, duration] of [
-      ["ArrowUp", 300],
-      ["ArrowRight", 430],
-      ["ArrowDown", 750],
-    ]) {
+    let touchDepth = 0;
+    for (const key of ["ArrowUp", "ArrowRight", "ArrowDown"]) {
       await cdp.send("Input.dispatchTouchEvent", {
         type: "touchStart",
         touchPoints: [await center("Space", 1), await center(key, 2)],
       });
-      await wait(duration);
+      if (key === "ArrowUp") touchDepth = await reachLength(touch, 4);
+      else if (key === "ArrowRight") await reachLength(touch, touchDepth + 6);
+      else await scoreAfterBank(touch);
       await cdp.send("Input.dispatchTouchEvent", {
         type: "touchEnd",
         touchPoints: [],
       });
     }
-    await touch.waitForFunction(
-      () => Number(document.querySelector("#score").textContent) > 0,
-    );
     assert.equal(
       await touch.locator(".held").count(),
       0,

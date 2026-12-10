@@ -139,14 +139,10 @@
     );
     $("status").dataset.state = model.state;
     const driving = duel && model.state === "playing";
-    $("status").dataset.live = String(driving && model.live);
-    $("status").lastElementChild.textContent = driving
-      ? model.live
-        ? "WAKE LIVE"
-        : "ON RAIL"
-      : stateLabel;
+    $("status").lastElementChild.textContent = stateLabel;
+    filament(model.edges || 0);
     $("touch-hint").textContent = driving
-      ? model.live
+      ? model.edges > 0
         ? "Steer back to a rail"
         : "Turn inward to start a cut"
       : "Tap a direction to steer";
@@ -158,7 +154,7 @@
     $("enter-hint").textContent =
       model.state === "playing"
         ? duel
-          ? model.live
+          ? model.edges > 0
             ? "steer back to a rail"
             : "turn inward to cut"
           : "hold to draw"
@@ -219,8 +215,22 @@
       fillDialog("records");
   }
 
+  function filament(edges) {
+    const chip = $("status");
+    chip.dataset.edges = String(edges);
+    chip.dataset.live = String(model.state === "playing" && edges > 0);
+    if (model.state !== "playing") return;
+    const duel = model.mode === "wake";
+    chip.lastElementChild.textContent = edges
+      ? `${duel ? "WAKE" : "LINE"} ${pad(edges)}`
+      : duel
+        ? "ON RAIL"
+        : "IN PLAY";
+  }
+
   // This object is the small, explicit JavaScriptBridge contract used by main.gd.
   window.VectorCabinet = {
+    filament,
     reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
     attach(callback) {
       send = callback;

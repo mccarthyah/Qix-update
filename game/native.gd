@@ -202,13 +202,19 @@ func sync(snapshot: Dictionary) -> void:
 	meter.size.x = 232 * data.coverage / 100.0
 	reads.time.text = "%02d:%02d" % [int(data.elapsed) / 60, int(data.elapsed) % 60]
 	reads.status.text = {"ready":"STANDBY", "playing":"IN PLAY", "paused":"PAUSED", "life_lost":"SIGNAL LOST", "sector_clear":"SECTOR CLEAR", "victory":"LOOM SECURED", "game_over":"GAME OVER"}[data.state]
-	if duel and data.state == "playing": reads.status.text = "WAKE LIVE" if data.live else "ON RAIL"
+	filament(data.edges)
 	primary_button.text = {"ready":"Launch duel" if duel else "Start game", "playing":"Pause game", "paused":"Resume game", "life_lost":"Continue", "sector_clear":"Next sector", "victory":"New duel", "game_over":"Play again"}[data.state]
 	mute_button.text = "Sound off" if data.muted else "Sound on"
-	reads.hint.text = (("STEER BACK TO A RAIL" if data.live else "TURN INWARD TO CUT") if duel else "HOLD SPACE TO DRAW") if data.state == "playing" else "PRESS ENTER"
+	reads.hint.text = (("STEER BACK TO A RAIL" if data.edges > 0 else "TURN INWARD TO CUT") if duel else "HOLD SPACE TO DRAW") if data.state == "playing" else "PRESS ENTER"
 	restart_button.visible = data.state not in ["ready", "game_over", "victory"]
 	state_message.visible = data.state not in ["ready", "playing"]
 	state_message.text = {"ready":"", "playing":"", "paused":"Game paused\nPress Enter to resume", "life_lost":"%s\n%d %s left  /  Press Enter to reconnect" % [data.reason, data.lives, "life" if data.lives == 1 else "lives"], "sector_clear":"Sector cleared  /  +%d bonus\nPress Enter for the next field" % (500 * data.level), "victory":"Loom secured  /  %s banked\nPress Enter for a new duel" % percent, "game_over":"Game over  /  %06d points\nPress Enter to play again" % data.score}[data.state]
+
+func filament(edges: int) -> void:
+	if data.state != "playing": return
+	var duel: bool = data.mode == "wake"
+	if edges: reads.status.text = ("WAKE %02d" if duel else "LINE %02d") % edges
+	else: reads.status.text = "ON RAIL" if duel else "IN PLAY"
 
 func dialog_open() -> bool:
 	return is_instance_valid(modal)

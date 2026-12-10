@@ -30,6 +30,7 @@ var direction := Vector2i.ZERO
 var draw_held := false
 var slow_held := false
 var last_second := -1
+var last_edges := 0
 
 func _ready() -> void:
 	var legacy := OS.get_user_data_dir().get_base_dir().path_join("QIX — Neon Edition/vector_arcade.cfg")
@@ -78,8 +79,9 @@ func _changed() -> void:
 	if run.score > profile.best[mode]:
 		profile.best[mode] = run.score
 		profile.save()
+	last_edges = maxi(0, run.trail.size() - 1)
 	var snapshot := {"mode": mode, "state": run.state, "score": run.score, "best": profile.best[mode], "level": run.level,
-		"banks": run.banks, "live": not run.trail.is_empty(), "lives": run.lives, "coverage": run.coverage_tenths() / 10.0 if run.is_duel() else run.coverage(), "elapsed": floori(run.elapsed),
+		"banks": run.banks, "edges": last_edges, "lives": run.lives, "coverage": run.coverage_tenths() / 10.0 if run.is_duel() else run.coverage(), "elapsed": floori(run.elapsed),
 		"reason": run.loss_reason, "muted": profile.muted, "records": profile.records[mode]}
 	if client != null: client.sync(JSON.stringify(snapshot))
 	elif ui != null: ui.sync(snapshot)
@@ -92,10 +94,16 @@ func _sound(cue: String) -> void:
 
 func _physics_process(delta: float) -> void:
 	run.tick(delta, direction, draw_held, slow_held)
+	var edges := maxi(0, run.trail.size() - 1)
 	var second := floori(run.elapsed)
 	if second != last_second:
 		last_second = second
 		_changed()
+	elif edges != last_edges:
+		# Only the live-length instrument needs a per-edge update.
+		last_edges = edges
+		if client != null: client.filament(edges)
+		elif ui != null: ui.filament(edges)
 
 func _reset_keys() -> void:
 	run.clear_steering()
