@@ -23,3 +23,10 @@ mono_crash.*.json
 *.exe
 # Uncomment if your project does not version PCK files as runtime dependencies.
 # *.pck
+
+# Local builds, tools, and smoke-test output
+/build/
+/dist/
+node_modules/
+__pycache__/
+*.pck

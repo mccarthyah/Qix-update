@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0d0e18" />
+    <meta
+      name="description"
+      content="QIX: Neon Edition. Draw lines, capture territory, and dodge the Qix in a modern Godot arcade game."
+    />
+    <title>QIX: Neon Edition · Vector Arcade</title>
+    <link rel="icon" href="art/mark.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/sans.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="cabinet.css" />
+    <script defer src="cabinet.js"></script>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+      <defs>
+        <symbol id="i-game" viewBox="0 0 24 24">
+          <path
+            d="M7.1 6.2h9.8c2.1 0 3.4 1.7 4 4.1l1 5.3c.6 3.1-1.6 4.4-3.4 2.9l-3.2-2.6H8.7l-3.2 2.6c-1.8 1.5-4 .2-3.4-2.9l1-5.3c.6-2.4 1.9-4.1 4-4.1Z"
+          />
+          <path d="M7.4 9v4.7m-2.35-2.35h4.7" />
+          <circle cx="15.4" cy="11.7" r=".8" />
+          <circle cx="18.1" cy="9.5" r=".8" />
+        </symbol>
+        <symbol id="i-book" viewBox="0 0 24 24">
+          <path
+            d="M12 6.1c-3-2-5.8-2.2-9-1.3V18c3.1-.9 6-.6 9 1.6 3-2.2 5.9-2.5 9-1.6V4.8c-3.2-.9-6-.7-9 1.3Zm0 0v13"
+          />
+        </symbol>
+        <symbol id="i-trophy" viewBox="0 0 24 24">
+          <path
+            d="M7.1 3.8h9.8v5.3c0 3.7-2.1 6.4-4.9 6.4s-4.9-2.7-4.9-6.4V3.8Zm4.9 11.7v4.3m-4.2 1h8.4M6.9 6H3v2.5c0 2.6 2 4.2 5.1 4.2M17 6h4v2.5c0 2.6-2 4.2-5.1 4.2"
+          />
+        </symbol>
+        <symbol id="i-on" viewBox="0 0 24 24">
+          <path
+            d="M11.4 4.5 6 8.8H2.8v6.4H6l5.4 4.3v-15ZM15.2 8a6.1 6.1 0 0 1 0 8m3.2-11a10.5 10.5 0 0 1 0 14"
+          />
+        </symbol>
+        <symbol id="i-off" viewBox="0 0 24 24">
+          <path
+            d="M11.4 4.5 6 8.8H2.8v6.4H6l5.4 4.3v-15ZM16 9l5.5 6m0-6L16 15"
+          />
+        </symbol>
+        <symbol id="i-field" viewBox="0 0 24 24">
+          <rect x="3.5" y="3.5" width="17" height="17" rx="2" />
+          <path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17" />
+        </symbol>
+        <symbol id="i-play" viewBox="0 0 24 24">
+          <path d="M6 3.6 20 12 6 20.4Z" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24">
+          <path
+            d="M6 5h4v14H6zM14 5h4v14h-4z"
+            fill="currentColor"
+            stroke="none"
+          />
+        </symbol>
+        <symbol id="i-expand" viewBox="0 0 24 24">
+          <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" />
+        </symbol>
+        <symbol id="i-minimize" viewBox="0 0 24 24">
+          <path d="M9 4v5H4m11-5v5h5m0 6h-5v5m-6 0v-5H4" />
+        </symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="8.4" />
+          <path d="M12 7v5.4l3.7 2.2" />
+        </symbol>
+        <symbol id="i-wave" viewBox="0 0 24 24">
+          <path d="M2 12h4.4L10 4l4.1 16 3.5-8H22" />
+        </symbol>
+        <symbol id="i-layers" viewBox="0 0 24 24">
+          <path
+            d="m3 8 9-5 9 5-9 5-9-5Zm.5 4.5 8.5 4.8 8.5-4.8m-17 4.2 8.5 4.8 8.5-4.8"
+          />
+        </symbol>
+        <symbol id="i-keyboard" viewBox="0 0 24 24">
+          <rect x="2" y="5.5" width="20" height="13" rx="2" />
+          <path
+            d="M5.5 9h.6m3.1 0h.6m3.2 0h.6m3.1 0h.6M5.5 12h.6m3.1 0h.6m3.2 0h.6m3.1 0h.6M8 15h8"
+          />
+        </symbol>
+        <symbol id="i-chev" viewBox="0 0 24 24">
+          <path d="m9 5 7 7-7 7" />
+        </symbol>
+        <symbol id="i-enter" viewBox="0 0 24 24">
+          <path d="M20 5v8a2 2 0 0 1-2 2H4m5-5-5 5 5 5" />
+        </symbol>
+        <symbol id="i-heart" viewBox="0 0 18 16">
+          <path
+            d="M1 2h2V0h4v2h4V0h4v2h2v6h-2v2h-2v2h-2v2H9v2H8v-2H6v-2H4v-2H2V8H0V2Z"
+            fill="currentColor"
+            stroke="none"
+          />
+        </symbol>
+        <symbol id="i-player" viewBox="0 0 24 24">
+          <path d="m12 2 10 10-10 10L2 12Z" />
+          <path d="m12 7 5 5-5 5-5-5Z" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-sparx" viewBox="0 0 24 24">
+          <path
+            d="m12 0 2.1 7.8L20.5 4 17 10.2l7 1.8-7.5 2.2L20 20l-6-3.2L12 24l-2.2-7.4L4 20l3.3-6L0 12l7.5-2.1L4 4l6 3.4Z"
+            fill="currentColor"
+            stroke="none"
+          />
+        </symbol>
+        <symbol id="i-ink" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="18" height="18" rx="1.5" />
+          <path d="m3 8 5-5M3 14 11 3m-8 17L20 3M8 21l13-13m-7 13 7-7" />
+        </symbol>
+        <symbol id="i-qix" viewBox="0 0 24 24">
+          <path
+            d="m2 12 7-7 5 13-12-6Zm4 0 7-9 1 15-8-6Zm3 1 9-7-4 12-5-5Zm3 0 10-3-8 8-2-5Z"
+          />
+        </symbol>
+        <symbol id="i-reset" viewBox="0 0 24 24">
+          <path d="M4 10a8.4 8.4 0 1 1 .5 6.4M4 4v6h6" />
+        </symbol>
+        <symbol id="i-close" viewBox="0 0 24 24">
+          <path d="m6 6 12 12m0-12L6 18" />
+        </symbol>
+        <symbol id="i-diamond" viewBox="0 0 24 24">
+          <path
+            d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"
+            fill="currentColor"
+            stroke="none"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <header class="topbar">
+      <div class="top-inner wrap">
+        <a class="brand" href="#cabinet" aria-label="Vector Arcade game room"
+          ><img src="art/mark.svg" alt="" /><span
+            >VECTOR<span class="brand-light">ARCADE</span></span
+          ></a
+        >
+        <nav aria-label="Main navigation">
+          <button class="nav-item selected" id="nav-game" aria-current="page">
+            <svg class="icon"><use href="#i-game" /></svg>Game room
+          </button>
+          <button class="nav-item" data-dialog="guide">
+            <svg class="icon"><use href="#i-book" /></svg>How to play
+          </button>
+          <button class="nav-item" data-dialog="records">
+            <svg class="icon"><use href="#i-trophy" /></svg>Records
+          </button>
+        </nav>
+        <button
+          class="sound-button"
+          id="sound"
+          aria-pressed="true"
+          title="Toggle sound (M)"
+        >
+          <svg class="icon"><use id="sound-use" href="#i-on" /></svg
+          ><span id="sound-label">Sound on</span>
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="intro" aria-labelledby="game-title">
+        <div>
+          <div class="eyebrow">
+            <span class="slats" aria-hidden="true"><i></i><i></i><i></i></span>
+            ARCADE SERIES <span class="eyebrow-slash">/</span>
+            <span class="series-no">NO. 001</span>
+          </div>
+          <div class="title-row">
+            <h1 id="game-title"><img src="art/wordmark.svg" alt="QIX" /></h1>
+            <span class="edition"
+              ><svg class="icon"><use href="#i-diamond" /></svg>NEON
+              EDITION</span
+            >
+          </div>
+          <p>Draw lines. Claim territory. Outsmart the Qix.</p>
+        </div>
+        <button
+          class="best"
+          data-dialog="records"
+          aria-label="View personal best and local records"
+        >
+          <span class="best-icon"
+            ><svg class="icon"><use href="#i-trophy" /></svg></span
+          ><span
+            ><span class="micro-label">PERSONAL BEST</span
+            ><strong id="best">000000</strong></span
+          >
+        </button>
+      </section>
+      <div class="game-layout">
+        <section class="cabinet panel" id="cabinet" aria-label="Arcade cabinet">
+          <div class="cabinet-header">
+            <div class="panel-title">
+              <svg class="icon mint"><use href="#i-field" /></svg>
+              <h2>Playfield</h2>
+              <span class="field-number">/ 01</span>
+            </div>
+            <span class="full-stats" id="full-stats"></span
+            ><span class="status-chip" id="status"
+              ><i></i><span>STANDBY</span></span
+            >
+          </div>
+          <div class="screen" id="screen">
+            <div class="poster" id="poster" aria-hidden="true">
+              <img class="plate-img" src="art/field.svg" alt="" /><img
+                class="demo-img"
+                src="art/attract.svg"
+                alt=""
+              /><img class="ribbon-img" src="art/qix.svg" alt="" /><span
+                class="poster-sector"
+                >SECTOR_01</span
+              ><span class="poster-tracer">P1</span>
+            </div>
+            <canvas
+              id="canvas"
+              width="1000"
+              height="480"
+              tabindex="0"
+              aria-label="Qix playfield. Move with WASD or arrow keys. Hold Space to leave the rim and draw. Press P to pause."
+              >The game requires WebGL 2.</canvas
+            >
+            <div class="field-message" id="field-message" hidden>
+              <div class="message-card">
+                <span class="eyebrow" id="message-kicker">RUN INTERRUPTED</span>
+                <h3 id="message-title">Game paused</h3>
+                <p id="message-copy"></p>
+                <button class="primary" id="message-action">Resume game</button>
+              </div>
+            </div>
+          </div>
+          <div class="game-deck">
+            <button class="primary" id="primary">
+              <svg class="icon"><use id="primary-use" href="#i-play" /></svg
+              ><span id="primary-label">Start game</span></button
+            ><span class="shortcut-hint"
+              ><kbd
+                ><svg class="icon" id="hint-icon"><use href="#i-enter" /></svg
+                ><span id="hint-key">Enter</span></kbd
+              ><span id="enter-hint">to start</span></span
+            >
+            <div class="deck-end">
+              <button
+                class="icon-button"
+                id="restart"
+                title="Restart run (R)"
+                aria-label="Restart run"
+                hidden
+              >
+                <svg class="icon"><use href="#i-reset" /></svg></button
+              ><span class="timer"
+                ><svg class="icon"><use href="#i-clock" /></svg
+                ><span id="timer">00:00</span></span
+              ><span class="divider"></span
+              ><button
+                class="icon-button"
+                id="expand"
+                title="Fullscreen (F)"
+                aria-label="Enter fullscreen"
+              >
+                <svg class="icon"><use id="expand-use" href="#i-expand" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="touch-controls" aria-label="Touch controls">
+            <div class="dpad">
+              <button data-key="ArrowLeft" aria-label="Move left">←</button>
+              <div>
+                <button data-key="ArrowUp" aria-label="Move up">↑</button
+                ><button data-key="ArrowDown" aria-label="Move down">↓</button>
+              </div>
+              <button data-key="ArrowRight" aria-label="Move right">→</button>
+            </div>
+            <button class="touch-draw" data-key="Space">Draw</button
+            ><button class="touch-slow" data-key="SlowDraw">2× draw</button>
+          </div>
+          <p class="boot-error" id="boot-error" role="alert" hidden></p>
+        </section>
+        <aside class="rail" aria-label="Game instruments">
+          <section class="panel telemetry">
+            <div class="panel-title">
+              <svg class="icon lilac"><use href="#i-wave" /></svg>
+              <h2>Run telemetry</h2>
+              <span class="tiny-wave" aria-hidden="true"
+                ><i></i><i></i><i></i><i></i><i></i
+              ></span>
+            </div>
+            <div class="score-block">
+              <div class="micro-label">SCORE</div>
+              <div class="score" id="score">000000</div>
+            </div>
+            <div class="stat-pair">
+              <div>
+                <span class="micro-label">LEVEL</span
+                ><strong id="level">01</strong>
+              </div>
+              <div>
+                <span class="micro-label">LIVES</span>
+                <div
+                  class="hearts"
+                  id="lives"
+                  role="img"
+                  aria-label="3 lives remaining"
+                >
+                  <svg><use href="#i-heart" /></svg
+                  ><svg><use href="#i-heart" /></svg
+                  ><svg><use href="#i-heart" /></svg>
+                </div>
+              </div>
+            </div>
+            <div class="capture">
+              <div class="capture-heading">
+                <span class="micro-label">TERRITORY</span
+                ><b id="coverage">0<span>%</span></b>
+              </div>
+              <div
+                class="track"
+                id="track"
+                role="progressbar"
+                aria-label="Territory captured"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+              >
+                <div id="meter"></div>
+                <i class="target-tick"></i>
+              </div>
+              <p>Capture <b>75%</b> to advance.</p>
+            </div>
+          </section>
+          <section class="panel legend">
+            <div class="panel-title">
+              <svg class="icon lilac"><use href="#i-layers" /></svg>
+              <h2>Field key</h2>
+            </div>
+            <dl>
+              <div>
+                <dt>
+                  <span class="legend-icon player"
+                    ><svg class="icon"><use href="#i-player" /></svg></span
+                  >Player
+                </dt>
+                <dd>Your tracer</dd>
+              </div>
+              <div>
+                <dt>
+                  <span class="legend-icon qix"
+                    ><svg class="icon"><use href="#i-qix" /></svg></span
+                  >Qix
+                </dt>
+                <dd>Roaming threat</dd>
+              </div>
+              <div>
+                <dt>
+                  <span class="legend-icon sparx"
+                    ><svg class="icon"><use href="#i-sparx" /></svg></span
+                  >Sparx
+                </dt>
+                <dd>Boundary patrol</dd>
+              </div>
+              <div>
+                <dt>
+                  <span class="legend-icon territory"
+                    ><svg class="icon"><use href="#i-ink" /></svg></span
+                  >Territory
+                </dt>
+                <dd>Captured area</dd>
+              </div>
+            </dl>
+          </section>
+        </aside>
+      </div>
+      <section class="control-strip" aria-label="Quick controls">
+        <div class="controls-title">
+          <svg class="icon"><use href="#i-keyboard" /></svg>Controls
+        </div>
+        <div class="key-group">
+          <span class="key-row"
+            ><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span
+          ><span class="or">/</span
+          ><span class="key-row arrow-row"
+            ><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span
+          ><span>Move</span>
+        </div>
+        <div class="key-group">
+          <kbd class="wide">Space</kbd><span>Draw</span>
+        </div>
+        <div class="key-group"><kbd>P</kbd><span>Pause</span></div>
+        <button class="control-link" data-dialog="guide">
+          All controls<svg class="icon"><use href="#i-chev" /></svg>
+        </button>
+      </section>
+      <footer>
+        <span class="system-label"><i></i>SYSTEM ONLINE</span
+        ><span class="footer-dash"></span
+        ><span>VECTOR ARCADE <b>/</b> CABINET 001</span
+        ><span class="build-label"
+          ><a
+            href="licenses/Godot-MIT.txt"
+            target="_blank"
+            rel="noopener"
+            title="Godot Engine license"
+            >GODOT ENGINE</a
+          >
+          <b>/</b> V1.0</span
+        >
+      </footer>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <div class="dialog-head">
+        <span class="eyebrow"
+          ><span class="slats"><i></i><i></i><i></i></span>CABINET 001</span
+        ><button class="icon-button" id="close" aria-label="Close dialog">
+          <svg class="icon"><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <div id="dialog-content"></div>
+    </dialog>
+    <div
+      class="sr-only"
+      id="announcement"
+      role="status"
+      aria-live="polite"
+    ></div>
+    <noscript
+      ><div class="noscript">
+        Enable JavaScript to power up this cabinet.
+      </div></noscript
+    >
+  </body>
+</html>

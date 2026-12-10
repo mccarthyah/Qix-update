@@ -1,0 +1,12 @@
+{
+  "name": "vector-arcade-browser-checks",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Smoke tests for the exported Godot game; not a runtime dependency.",
+  "scripts": {
+    "test": "node smoke.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.2"
+  }
+}

@@ -1,0 +1,91 @@
+name: Build arcade & publish Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test & export · Web + Windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Cache verified Godot toolchain
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/vector-arcade
+          key: godot-linux-x64-${{ hashFiles('tools/ci-toolchain.sh') }}
+      - name: Install pinned editor and export templates
+        run: bash tools/ci-toolchain.sh
+      - name: Import and test the game
+        run: |
+          godot --headless --import
+          godot --headless --script tests/run_tests.gd
+          godot --headless --quit-after 3
+      - name: Build both release exports
+        run: python3 tools/export.py all
+      - name: Play-test the exported web game in Chromium
+        run: |
+          npm ci --prefix tests/browser --no-audit --no-fund
+          CHROME_BIN="$(command -v google-chrome)" npm --prefix tests/browser test
+      - name: Upload Windows x64 game
+        uses: actions/upload-artifact@v7
+        with:
+          name: QIX-Neon-Edition-Windows-x64
+          path: build/windows/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Package web cabinet for Pages
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web/
+
+  windows-smoke:
+    name: Launch native Windows build
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: QIX-Neon-Edition-Windows-x64
+          path: cabinet
+      - name: Start the exported executable headlessly
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'qix-smoke.log'
+          $p = Start-Process -FilePath '.\cabinet\Qix-Neon-Edition.exe' -ArgumentList "--headless --quit-after 5 --log-file `"$log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Godot exited with $($p.ExitCode)" }
+          $output = Get-Content $log -Raw
+          Write-Output $output
+          if ($output -notmatch 'Godot Engine' -or $output -match 'SCRIPT ERROR|ERROR:') { throw 'Windows startup check failed' }
+
+  deploy:
+    name: Publish web game
+    needs: [build, windows-smoke]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+      - name: Deploy cabinet
+        id: publish
+        uses: actions/deploy-pages@v5
