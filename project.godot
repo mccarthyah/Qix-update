@@ -1,0 +1,26 @@
+; QIX: Neon Edition · Godot 4.x, Compatibility renderer.
+config_version=5
+
+[application]
+config/name="QIX — Neon Edition"
+config/description="A modern vector arcade territory-capture game."
+config/version="1.0.0"
+run/main_scene="res://game/cabinet.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://assets/art/mark.svg"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.043, 0.047, 0.078, 1)
+
+[display]
+window/size/viewport_width=1216
+window/size/viewport_height=770
+window/dpi/allow_hidpi=true
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=1
+environment/defaults/default_clear_color=Color(0.043, 0.047, 0.078, 1)
+
+[audio]
+driver/enable_input=false
