@@ -36,6 +36,7 @@
     elapsed: 0,
     records: [],
     muted: false,
+    chase: false,
   };
   let send = null,
     startQueued = false,
@@ -65,6 +66,8 @@
       ["rival", "Rival", "Opposing rider", "rival"],
       ["wake", "Wake", "Live hazard", "filament"],
       ["weave", "Weave", "Banked ground", "territory"],
+      ["ripple", "Ripple", "Cuts live wakes", "ripple"],
+      ["spark", "Sparks", "Patrol the rim", "spark"],
     ],
     trace: [
       ["player", "Tracer", "Your cursor", "player"],
@@ -94,14 +97,9 @@
     $("goal-hint").innerHTML = duel
       ? "Bank <b>75%</b> to win the duel."
       : "Capture <b>75%</b> to advance.";
-    $("move-description").textContent = duel ? "Steer" : "Move";
-    canvas.setAttribute(
-      "aria-label",
-      duel
-        ? "Wake Duel arena. Tap WASD or arrows to steer the moving shuttle. Return to a rail to bank. Press P to pause."
-        : "Free Trace arena. Move with WASD or arrows. Hold Space to draw. Press P to pause.",
-    );
     [...$("field-key").children].forEach((row, i) => {
+      row.hidden = !keysByMode[mode][i];
+      if (row.hidden) return;
       const [symbol, name, caption, cls] = keysByMode[mode][i];
       const wrap = row.querySelector(".legend-icon");
       wrap.className = `legend-icon ${cls}`;
@@ -111,10 +109,29 @@
     });
   }
 
+  function renderControls(duel, chase) {
+    document.body.dataset.view = chase ? "chase" : "overhead";
+    $("camera").setAttribute("aria-pressed", String(chase));
+    $("camera").title = chase ? "Return to overhead view (C)" : "Switch to chase camera (C)";
+    $("move-description").textContent = chase ? (duel ? "Turn" : "Drive") : duel ? "Steer" : "Move";
+    const steer = chase
+      ? (duel ? "Tap left or right to turn." : "Hold up or down to move forward or back. Hold left or right to turn and move.")
+      : (duel ? "Tap WASD or arrows to steer." : "Move with WASD or arrows.");
+    canvas.setAttribute("aria-label", `${modeNames[model.mode]}, ${chase ? "chase" : "overhead"} view. ${steer} ${duel ? "Return to a rail to bank." : "Hold Space to draw."} C changes camera. P pauses.`);
+    const names = chase ? ["Turn left", "Forward", "Back", "Turn right"] : ["Move left", "Move up", "Move down", "Move right"];
+    const symbols = chase ? ["↶", "↑", "↓", "↷"] : ["←", "↑", "↓", "→"];
+    document.querySelectorAll(".dpad button").forEach((b, i) => {
+      b.setAttribute("aria-label", names[i]);
+      b.textContent = symbols[i];
+    });
+  }
+
   function render(next) {
     const before = model;
     model = next;
-    if (drawnMode !== model.mode) renderMode(model.mode);
+    const modeChanged = drawnMode !== model.mode;
+    if (modeChanged) renderMode(model.mode);
+    if (modeChanged || before.chase !== model.chase) renderControls(model.mode === "wake", model.chase);
     const duel = model.mode === "wake";
     const [stateLabel, defaultAction, hint] = labels[model.state];
     const action =
@@ -144,8 +161,8 @@
     $("touch-hint").textContent = driving
       ? model.edges > 0
         ? "Steer back to a rail"
-        : "Turn inward to start a cut"
-      : "Tap a direction to steer";
+        : model.chase ? "Turn off the rail to cut" : "Turn inward to start a cut"
+      : model.chase ? "Tap left or right to turn" : "Tap a direction to steer";
     $("primary-label").textContent = action;
     $("primary-use").setAttribute(
       "href",
@@ -160,7 +177,7 @@
           : "hold to draw"
         : hint;
     $("hint-key").textContent =
-      model.state === "playing" ? (duel ? "WASD" : "Space") : "Enter";
+      model.state === "playing" ? (duel ? (model.chase ? "A/D" : "WASD") : "Space") : "Enter";
     $("hint-icon").style.display = model.state === "playing" ? "none" : "";
     $("restart").hidden = terminal(model.state);
     $("sound-label").textContent = model.muted ? "Sound off" : "Sound on";
@@ -243,6 +260,7 @@
           .querySelectorAll("[data-mode-choice]")
           .forEach((button) => (button.disabled = false));
         $("primary").disabled = false;
+        $("camera").disabled = false;
         // Keep the poster until the renderer has presented its first frame.
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
@@ -384,6 +402,12 @@
   $("primary").addEventListener("click", primary);
   $("message-action").addEventListener("click", primary);
   $("sound").addEventListener("click", toggleSound);
+  function toggleCamera() {
+    if (!connected) return;
+    send("camera");
+    canvas.focus({ preventScroll: true });
+  }
+  $("camera").addEventListener("click", toggleCamera);
   $("restart").addEventListener("click", () => openDialog("restart"));
   $("nav-game").addEventListener("click", () => {
     canvas.focus({ preventScroll: true });
@@ -396,12 +420,14 @@
       <li><span class="step-number">02</span><div><strong>Close a loop</strong><p>Hold Space or the Draw button as you leave the rim. Steer back to safety to claim the area that doesn’t contain the ripple.</p></div></li>
       <li><span class="step-number">03</span><div><strong>Protect your trail</strong><p>The ripple can cut any exposed line. Don’t cross your own trail, and watch for amber sparks patrolling the rim. You have three lives.</p></div></li></ol>
       <div class="dialog-note"><b>Precision draw:</b> hold Shift + Space (or 2× draw on touch) for the entire line. Move slower and earn double points.</div>
+      <p class="guide-camera"><b>Chase cam (C):</b> hold ↑/↓ to go forward/back, or ←/→ to turn once and move. The corner map stays north-up. Tap Chase cam again for overhead.</p>
       <div class="dialog-actions"><button class="primary" data-close>Got it ${icon("chev")}</button></div>`,
     wake: `<h2 id="dialog-title">How to play</h2><p class="dialog-intro">Wake Duel · one shuttle, one rival, one field. Bank 75% to win.</p>
       <ol class="guide-steps"><li><span class="step-number">01</span><div><strong>Steer, don’t stop</strong><p>Your shuttle moves on its own and follows the rail around corners. Tap an arrow, WASD, or the touch pad to choose a direction at the next junction. No U-turns.</p></div></li>
       <li><span class="step-number">02</span><div><strong>Turn your wake into a rail</strong><p>Steer into open space. Return to a different point on a safe rail to bank the area without the rival. The new border is yours to ride.</p></div></li>
-      <li><span class="step-number">03</span><div><strong>Read the rival</strong><p>Hit either live wake or collide head-on and you lose a life. A rival that hits your wake stalls instead. Its fading, broken wake stays solid until it disappears; it never captures land.</p></div></li></ol>
-      <div class="dialog-note"><b>First cut:</b> from the bottom rail, tap ↑, wait a moment, tap ←, then ↓. Your shuttle keeps going between taps. No draw button needed.</div>
+      <li><span class="step-number">03</span><div><strong>Watch the moving threats</strong><p>The pink ripple can cut any exposed segment. Two gold sparks patrol the outer rim in opposite directions. Avoid the rival and both live wakes. A rival that hits a wake stalls; its broken strands stay solid until they vanish.</p></div></li></ol>
+      <div class="dialog-note"><b>First cut:</b> from the bottom rail, tap ↑, wait a moment, tap ←, then ↓. Your shuttle keeps going between taps.</div>
+      <p class="guide-camera"><b>Chase cam (C):</b> tap A/D or ←/→ to turn left/right from the shuttle’s seat. For that same first cut, make three spaced left turns. The corner map stays north-up.</p>
       <div class="dialog-actions"><button class="primary" data-close>Got it ${icon("chev")}</button></div>`,
     restart: `<h2 id="dialog-title">Restart this run?</h2><p class="dialog-body">Your current score will be recorded. A new run starts with three lives and a fresh field.</p><div class="dialog-actions"><button class="secondary" data-close>Keep playing</button><button class="primary" data-action="restart">Restart run</button></div>`,
   };
@@ -596,6 +622,7 @@
         KeyP: () => send?.("pause"),
         Escape: () => (expanded() ? expand() : send?.("pause")),
         KeyM: toggleSound,
+        KeyC: toggleCamera,
         KeyF: expand,
         KeyR: () => openDialog("restart"),
       };
@@ -603,7 +630,7 @@
         e.preventDefault();
         e.stopImmediatePropagation();
         if (!e.repeat) {
-          clearInput();
+          if (e.code !== "KeyC") clearInput();
           actions[e.code]();
         }
       }

@@ -1,6 +1,6 @@
 extends Control
 
-const Lattice = preload("res://game/lattice_run.gd")
+const Game = preload("res://game/patrolled_run.gd")
 const Wake = preload("res://game/wake_run.gd")
 const Trace = preload("res://game/run.gd")
 const Profile = preload("res://game/profile.gd")
@@ -18,7 +18,7 @@ const KEY_DIRS := {
 	KEY_A: Vector2i.LEFT, KEY_LEFT: Vector2i.LEFT, KEY_D: Vector2i.RIGHT, KEY_RIGHT: Vector2i.RIGHT
 }
 
-var run: Lattice
+var run: Game
 var profile := Profile.new()
 var field := Field.new()
 var speaker := AudioStreamPlayer.new()
@@ -26,6 +26,7 @@ var ui: Native
 var client: JavaScriptObject
 var callback: JavaScriptObject
 var keys: Array[int] = []
+var held_axis := Vector2i.ZERO
 var direction := Vector2i.ZERO
 var draw_held := false
 var slow_held := false
@@ -54,6 +55,7 @@ func _ready() -> void:
 		ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		ui.setup(field)
 		ui.command.connect(command)
+	field.set_lens(profile.chase)
 	_changed()
 
 func _install_mode(mode: String) -> void:
@@ -82,7 +84,7 @@ func _changed() -> void:
 	last_edges = maxi(0, run.trail.size() - 1)
 	var snapshot := {"mode": mode, "state": run.state, "score": run.score, "best": profile.best[mode], "level": run.level,
 		"banks": run.banks, "edges": last_edges, "lives": run.lives, "coverage": run.coverage_tenths() / 10.0 if run.is_duel() else run.coverage(), "elapsed": floori(run.elapsed),
-		"reason": run.loss_reason, "muted": profile.muted, "records": profile.records[mode]}
+		"reason": run.loss_reason, "chase": field.chase, "muted": profile.muted, "records": profile.records[mode]}
 	if client != null: client.sync(JSON.stringify(snapshot))
 	elif ui != null: ui.sync(snapshot)
 
@@ -108,19 +110,28 @@ func _physics_process(delta: float) -> void:
 func _reset_keys() -> void:
 	run.clear_steering()
 	keys.clear()
+	held_axis = Vector2i.ZERO
 	direction = Vector2i.ZERO
 	draw_held = false
 	slow_held = false
+
+# Resolve a chase input at key-down, NOT every tick: holding Left in Free
+# Trace turns once and travels straight until released. Changing lenses does
+# not change a held world direction or consume an already queued duel turn.
+func _hold_axis(axis: Vector2i) -> void:
+	if held_axis == axis: return
+	held_axis = axis
+	direction = run.world_direction(axis, field.chase)
 
 func _web_command(args: Array) -> void:
 	if args.is_empty(): return
 	var action := str(args[0])
 	if action == "input" and args.size() == 4:
-		direction = WEB_DIRS.get(str(args[1]), Vector2i.ZERO)
+		_hold_axis(WEB_DIRS.get(str(args[1]), Vector2i.ZERO))
 		draw_held = bool(args[2])
 		slow_held = bool(args[3])
 	elif action == "turn" and args.size() == 2:
-		run.queue_turn(WEB_DIRS.get(str(args[1]), Vector2i.ZERO))
+		run.queue_turn(run.world_direction(WEB_DIRS.get(str(args[1]), Vector2i.ZERO), field.chase))
 	else: command(action)
 
 func command(action: String) -> void:
@@ -144,6 +155,11 @@ func command(action: String) -> void:
 		"suspend":
 			_reset_keys()
 			if run.state == "playing": run.toggle_pause()
+		"camera":
+			profile.chase = not field.chase
+			field.set_lens(profile.chase)
+			profile.save()
+			_changed()
 		"mute":
 			profile.muted = not profile.muted
 			if profile.muted: speaker.stop()
@@ -168,8 +184,8 @@ func _input(event: InputEvent) -> void:
 		keys.erase(key)
 		if event.pressed:
 			keys.append(key)
-			run.queue_turn(KEY_DIRS[key])
-		direction = KEY_DIRS[keys.back()] if not keys.is_empty() else Vector2i.ZERO
+			run.queue_turn(run.world_direction(KEY_DIRS[key], field.chase))
+		_hold_axis(KEY_DIRS[keys.back()] if not keys.is_empty() else Vector2i.ZERO)
 	elif key == KEY_SPACE: draw_held = event.pressed
 	elif key == KEY_SHIFT: slow_held = event.pressed
 	elif event.pressed:
@@ -177,6 +193,7 @@ func _input(event: InputEvent) -> void:
 			KEY_ENTER, KEY_KP_ENTER: command("primary")
 			KEY_P, KEY_ESCAPE: command("pause")
 			KEY_M: command("mute")
+			KEY_C: command("camera")
 			KEY_F, KEY_F11: command("fullscreen")
 			KEY_R: ui.open_dialog("restart")
 			_: return

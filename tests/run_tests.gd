@@ -113,5 +113,9 @@ func _initialize() -> void:
 	check(run.rim_point(0) == Vector2.ZERO and run.rim_point(Run.PERIMETER) == Vector2.ZERO, "boundary patrol wraps continuously")
 	preload("res://tests/wake_suite.gd").new(check).run_all()
 	preload("res://tests/profile_suite.gd").new().run_all(check)
+	_views.call_deferred() # The root viewport is ready on the first frame.
+
+func _views() -> void:
+	preload("res://tests/view_suite.gd").new().run_all(root, check)
 	print("%d checks, %d failures." % [checks, failures])
 	quit(1 if failures else 0)

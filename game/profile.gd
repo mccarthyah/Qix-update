@@ -5,6 +5,7 @@ const FILE := "user://vector_arcade.cfg"
 const MODES := ["wake", "trace"]
 var mode := "wake"
 var muted := false
+var chase := false
 var best := {"wake": 0, "trace": 0}
 var records := {"wake": [], "trace": []}
 
@@ -13,6 +14,7 @@ func restore(destination: String = FILE, legacy_path: String = "") -> void:
 	var source := destination
 	if not FileAccess.file_exists(source) and legacy_path != "": source = legacy_path
 	if not FileAccess.file_exists(source) or f.load(source) != OK: return
+	chase = f.get_value("cabinet", "chase", false) == true
 	muted = bool(f.get_value("cabinet", "muted", false))
 	var selected := str(f.get_value("cabinet", "mode", "wake"))
 	mode = selected if selected in MODES else "wake"
@@ -40,6 +42,7 @@ func save(destination: String = FILE) -> void:
 	var f := ConfigFile.new()
 	f.set_value("cabinet", "version", 2)
 	f.set_value("cabinet", "muted", muted)
+	f.set_value("cabinet", "chase", chase)
 	f.set_value("cabinet", "mode", mode)
 	for game_mode in MODES:
 		f.set_value(game_mode, "best", best[game_mode])

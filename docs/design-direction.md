@@ -25,7 +25,13 @@ A visual direction that stands on its own: an overhead **electric loom**. A shut
 
 `tests/wake_suite.gd` exercises the collision and ownership examples above; `tests/run_tests.gd` retains the comparison mode's regression checks. The starting speed, trail lifetime and stall length are playtest parameters, not new progression systems.
 
-**Questions for a first session:** Can you tell when it is safe to cross a fading wake? After your first bank, can you spot a new place to launch? Does the moving rival change which cut you attempt? Try Free Trace on the same cabinet to compare; the two scoreboards are deliberately separate.
+### Patrols and the rider’s-eye playtest
+
+Wake Duel now keeps the original field pressure **in addition to** the rival. A twisting ripple wanders and reflects off the rim and the weave. It can cut any part of a live player filament. Two sparks move clockwise and counterclockwise on the outer rectangle. Meet either on an unshielded outer rail and you lose a life. These hits resolve before a latch awards territory. The rival **still** seeds the flood: if a bank catches the ripple on the owned side, it resurfaces in an open pocket rather than changing which cells were won. Free Trace still protects the ripple’s side.
+
+Compare the overhead view with **C / Chase cam** during the *same cut*. In chase the camera follows behind the player and eases around turns. The two turn inputs are relative to the rider; overhead inputs stay compass-based. A north-up tactical plot keeps the far rim, rival and field hazard readable. The 3D shuttle is a split loom shuttle with a copper bobbin; the walls are translucent filament, not a separate arena. Camera preference is shared between modes; scores are not.
+
+**Questions for a first session:** Can you tell when it is safe to cross a fading wake? After your first bank, can you spot a new place to launch? Do the roaming ripple and approaching rim spark change where you latch? Can you find them on the tactical plot after a chase turn? Does the moving rival change which cut you attempt? Try Free Trace on the same cabinet to compare; the two scoreboards are deliberately separate.
 
 ## Working-title shortlist
 

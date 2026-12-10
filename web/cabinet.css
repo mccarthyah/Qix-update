@@ -1942,3 +1942,40 @@ body[data-mode="wake"] .legend-icon.territory {
   background: #183436;
   border-color: #305852;
 }
+
+.camera-switch {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #47505c;
+  border-radius: 5px;
+  background: #222733;
+  color: #d7dce4;
+  padding: 6px 10px;
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.camera-switch .icon { width: 16px; height: 16px; }
+.camera-switch:hover { border-color: #8caca9; }
+.camera-switch[aria-pressed="true"] { color: #a0ffe2; border-color: #528d7c; background: #203b34; }
+.guide-camera { color: var(--muted); font-size: 13px; line-height: 1.55; }
+.guide-camera b { color: var(--text); }
+body[data-mode="wake"] .legend dl > div { padding-block: 2px; }
+body[data-mode="wake"][data-view="chase"] .dpad > div { display: none; }
+body[data-mode="wake"][data-view="chase"] .dpad button { min-width: 58px; min-height: 46px; }
+@media (max-width: 960px) { .game-deck .shortcut-hint { display: none; } }
+@media (max-width: 460px) {
+  .game-deck, .cabinet:fullscreen .game-deck, .cabinet.expanded .game-deck { padding-inline: 8px; gap: 4px; }
+  .deck-end { gap: 3px; }
+  .deck-end .divider, .deck-end .timer .icon { display: none; }
+  .camera-switch { font-size: 11px; min-height: 36px; padding: 6px; }
+  .game-deck .primary { padding-inline: 10px; }
+}
+@media (max-width: 360px) { .camera-switch .icon { display: none; } }
+/* In duel chase the shuttle supplies forward motion; only the two turn
+   inputs belong on the quick-reference strip. */
+body[data-mode="wake"][data-view="chase"] .key-row kbd:nth-child(odd) { display: none; }
+@media (max-width: 360px) { .game-deck .timer { display: none; } }

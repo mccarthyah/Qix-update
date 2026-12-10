@@ -11,9 +11,9 @@ var check: Callable
 func _init(assertion: Callable) -> void:
 	check = assertion
 
-func fresh(hold_rival: bool = true) -> Wake:
+func fresh(hold_rival: bool = true, run_seed: int = 2718) -> Wake:
 	var w := Wake.new()
-	w.rng.seed = 2718
+	w.rng.seed = run_seed
 	w.start_run()
 	if hold_rival: w.stalled_until = 10000
 	return w
@@ -34,6 +34,7 @@ func run_all() -> void:
 	_simultaneous_impacts()
 	_expiry_and_stalls()
 	_ownership()
+	_patrols()
 	_endings()
 
 func _driving() -> void:
@@ -71,6 +72,8 @@ func _driving() -> void:
 	for i in 180: a.tick(1.0 / 60, STILL, false, false)
 	for i in 30: b.tick(.1, STILL, false, false)
 	check.call(a.beat == 42 and a.beat == b.beat and a.rival == b.rival and a.player == b.player and a.rival_wake.size() == b.rival_wake.size(), "fixed beats and seeded rival do not depend on frame grouping")
+
+	check.call(a.ripple == b.ripple and a.sparks_a == b.sparks_a and a.sparks_b == b.sparks_b, "field and rim patrols also ignore render-frame grouping")
 
 func _simultaneous_impacts() -> void:
 	for swap in [false, true]:
@@ -170,12 +173,14 @@ func _ownership() -> void:
 	w = fresh()
 	w.rival = Vector2i(20, 18)
 	# Even a synthetic rim-to-rim wake must not partition the ownership flood.
-	for y in Wake.H: w.rival_wake.append(Wake.Strand.new(Vector2i(12, y), Vector2i(12, y + 1), 100))
+	for y in Wake.H: w.rival_wake.append(Wake.Strand.new(Vector2i(12, y), Vector2i(12, y + 1), 72))
 	steer(w, RIGHT, 24)
 	steer(w, UP, Wake.H)
 	check.call(w.coverage() == 25 and w.claimed == 24 * Wake.H and w.cells[0] == 0 and w.cells[Wake.W - 1] == 1, "rival on left protects all left cells, irrespective of the temporary wall")
-	steer(w, STILL, 40)
-	check.call(w.rival_wake.is_empty() and w.claimed == w.cells.count(1) and w.claimed == 24 * Wake.H, "expiry cannot undo or extend a bank")
+	check.call(not w.rival_wake.is_empty() and w.beat == 68, "the temporary wall is still live after this bank")
+	# Watch the wall expire before coasting far enough to meet a rim patrol.
+	steer(w, STILL, 4)
+	check.call(w.state == "playing" and w.rival_wake.is_empty() and w.claimed == w.cells.count(1) and w.claimed == 24 * Wake.H, "expiry cannot undo or extend a bank")
 
 func _endings() -> void:
 	var w := fresh()
@@ -199,9 +204,90 @@ func _endings() -> void:
 
 	# Full match with the normal moving opponent, no fabricated collisions or
 	# ownership. The second departure is chosen from the still-open half.
-	w = fresh(false)
-	w.rng.seed = 7
+	w = fresh(false, 15)
 	steer(w, UP, Wake.H)
 	steer(w, RIGHT if w.rival.x > w.player.x else LEFT, 24)
 	steer(w, DOWN, Wake.H)
-	check.call(w.state == "victory" and w.banks == 2 and w.lives == 3, "a complete duel can be won by steering alone against the live rival")
+	check.call(w.state == "victory" and w.banks == 2 and w.lives == 3, "a complete duel can be won by steering alone against the live rival, ripple and rim patrols")
+
+func _patrols() -> void:
+	var w := fresh(false)
+	var origin := w.ripple
+	var a := w.sparks_a
+	var b := w.sparks_b
+	w.advance_beat()
+	check.call(w.ripple != origin and w.rival != w.previous_rival, "the roaming ripple is a moving enemy distinct from the rival")
+	check.call(w.sparks_a > a and w.sparks_b < b, "two independent sparks move in opposite directions along the rim")
+	w.sparks_a = Wake.PERIMETER - .1
+	w.sparks_b = .1
+	w.tick(Wake.STEP * 1.5, STILL, false, false)
+	check.call(w.sparks_a < 1 and w.sparks_b > Wake.PERIMETER - 1, "each spark can patrol through the corner at distance zero")
+	check.call(w.rim_point(w.spark_distance(true)).length() < .4 and w.rim_point(w.spark_distance(false)).length() < .4, "visual interpolation stays on the rim, including on the wrap beat")
+	w.toggle_pause()
+	origin = w.ripple_position()
+	a = w.spark_distance(true)
+	b = w.spark_distance(false)
+	w.tick(6, STILL, false, false)
+	check.call(w.ripple_position() == origin and a == w.spark_distance(true) and b == w.spark_distance(false), "pause freezes the field and both rim hazards")
+
+	w = fresh()
+	w.ripple = Vector2(Wake.RIPPLE_RADII.x + .02, 20)
+	w.velocity = Vector2(-7.45, 0)
+	w.turn_clock = 5.0
+	w.turn_rate = 0.0
+	w.advance_beat()
+	check.call(w.velocity.x > 0 and w._ripple_fits(w.ripple), "the full collision ellipse reflects at the outside rail")
+	w.cells[20*Wake.W+22] = 1
+	w.ripple = Vector2(17.9, 20.5)
+	w.advance_beat()
+	check.call(w.velocity.x < 0 and w._ripple_fits(w.ripple), "a roaming ripple rebounds from a woven cell instead of entering it")
+
+	w = fresh()
+	steer(w, UP, 7)
+	steer(w, LEFT, 10)
+	steer(w, DOWN, 6)
+	# Last edge before a latch. Tip is nowhere near the hazard; the middle
+	# of the earlier vertical section is inside its actual collision ellipse.
+	w.ripple = Vector2(w.anchor) + Vector2(0, -4)
+	w.resolve_moves(DOWN, STILL)
+	check.call(w.state == "life_lost" and w.lives == 2 and w.loss_reason.contains("ripple"), "the ripple can sever an older live segment on the banking beat")
+	check.call(w.claimed == 0 and w.banks == 0 and w.score == 0 and w.player == w.anchor, "a ripple hit discards the cut, not a life plus a bank")
+
+	for first in [true, false]:
+		w = fresh()
+		steer(w, UP, 3)
+		steer(w, LEFT, 6)
+		steer(w, DOWN, 2)
+		var intercept := float(Wake.W + Wake.H + (Wake.W - w.player.x))
+		if first: w.sparks_a = intercept
+		else: w.sparks_b = intercept
+		w.invincible = 0.0
+		check.call(not w.spark_hits(w.player), "a spark does not reach one vertex inside the field")
+		w.resolve_moves(DOWN, STILL)
+		check.call(w.state == "life_lost" and w.loss_reason.contains("spark") and w.score == 0, "either spark intercepts an unshielded rim latch before banking")
+		w.primary()
+		w.sparks_a = float(Wake.W + Wake.H + Wake.W - w.player.x)
+		w.advance_beat()
+		check.call(w.state == "playing" and w.lives == 2, "brief respawn protection lets a rider escape a spark on its latch")
+
+	w = fresh()
+	# An open cut can surround the ripple while the rival is on the other
+	# side. The ripple is NOT a second ownership seed in Wake Duel.
+	steer(w, UP, 8)
+	steer(w, LEFT, 16)
+	steer(w, DOWN, 7)
+	w.ripple = Vector2(40.5, Wake.H - 4.5)
+	var swallowed := Vector2i(w.ripple.floor())
+	w.resolve_moves(DOWN, STILL)
+	check.call(w.claimed == 128 and w.cells[swallowed.y*Wake.W+swallowed.x] == 1 and not w.safe_vertex(w.rival), "the rival alone protects its side even when a weave surrounds the ripple")
+	check.call(w._ripple_fits(w.ripple) and w.previous_ripple == w.ripple and w.ripple_scale == 1.0, "the swallowed ripple resurfaces at full size in open space, without sweeping across the weave")
+	origin = w.ripple
+	w.advance_beat()
+	check.call(w.ripple != origin and w._ripple_fits(w.ripple), "the relocated ripple keeps moving outside captured territory")
+
+	w = fresh()
+	var c := Vector2i(20, 8)
+	w.cells.fill(1)
+	for y in range(5, 30): w.cells[y*Wake.W+c.x] = 0
+	w._refit_ripple()
+	check.call(w.ripple_scale < 1 and w._ripple_fits(w.ripple), "a thin remaining channel can house a scaled ripple, never an enemy embedded in a bank")

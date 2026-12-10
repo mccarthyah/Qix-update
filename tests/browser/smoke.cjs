@@ -85,10 +85,14 @@ async function main() {
         "No COOP/COEP needed",
       );
     }
-    async function state(p, expected) {
+    async function state(p, expected, timeout = 8000) {
       await p
         .locator(`#status[data-state="${expected}"]`)
-        .waitFor({ timeout: 8000 });
+        .waitFor({ timeout });
+    }
+    async function view(p, chase) {
+      await p.locator(`#camera[aria-pressed="${chase}"]`).waitFor();
+      assert.equal(await p.locator("body").getAttribute("data-view"), chase ? "chase" : "overhead");
     }
     async function screenshot(p, name) {
       if (process.env.SCREENSHOTS)
@@ -110,7 +114,7 @@ async function main() {
         (min) => {
           const status = document.querySelector("#status");
           if (status.dataset.state !== "playing")
-            throw new Error(`Cut interrupted: ${status.textContent}`);
+            throw new Error(`Cut interrupted: ${status.textContent}: ${document.querySelector("#message-copy").textContent} at ${document.querySelector("#timer").textContent}`);
           const n = Number(status.dataset.edges);
           return n >= min && n;
         },
@@ -121,12 +125,23 @@ async function main() {
     }
     // No synthetic game ticks or bridge callbacks. These taps end well before
     // the next turn; the exported model has to keep moving on its own.
-    async function duelCut(p, tapDirection) {
-      await tapDirection("ArrowUp");
-      const depth = await reachLength(p, 4);
+    async function duelCut(p, tapDirection, startInChase) {
+      await tapDirection(startInChase ? "ArrowLeft" : "ArrowUp");
+      let depth = await reachLength(p, 3);
+      if (!startInChase) {
+        await p.keyboard.press("c"); // switch in flight, not at a reset boundary
+        const hud = await p.evaluate(() => ({
+          chase: document.body.dataset.view === "chase",
+          edges: Number(document.querySelector("#status").dataset.edges),
+        }));
+        assert.ok(hud.chase && hud.edges >= depth, "Camera switch preserves the live cut");
+        depth = hud.edges;
+      }
+      // From north, turn left (west), then left again (south), regardless
+      // of the screen position of those directions on the overhead map.
       await tapDirection("ArrowLeft");
-      await reachLength(p, depth + 6);
-      await tapDirection("ArrowDown");
+      await reachLength(p, depth + 5);
+      await tapDirection("ArrowLeft");
       const points = await scoreAfterBank(p);
       assert.equal(
         await p.locator("#level").innerText(),
@@ -154,7 +169,7 @@ async function main() {
         "true",
       );
     }
-    async function savedProfile(p, mode, recordedTracePoints) {
+    async function savedProfile(p, mode, recordedTracePoints, chase) {
       // waitForFunction polls a synchronous predicate; a Promise is itself
       // truthy. Await each read before deciding whether the flush is complete.
       const read = () =>
@@ -187,7 +202,7 @@ async function main() {
         const text = await read();
         const trace = text.split("[trace]")[1] || "";
         if (
-          text.includes(`mode="${mode}"`) &&
+          text.includes(`mode="${mode}"`) && text.includes(`chase=${chase}`) &&
           trace.includes(`"score": ${recordedTracePoints}`)
         )
           return;
@@ -200,7 +215,15 @@ async function main() {
     await ready(page);
     assert.equal(await page.locator("#status").innerText(), "STANDBY");
     assert.equal(await page.locator("body").getAttribute("data-mode"), "wake");
+    await view(page, false);
+    assert.match(await page.locator("#field-key").innerText(), /Ripple/);
+    assert.match(await page.locator("#field-key").innerText(), /Sparks/);
     await screenshot(page, "cabinet.png");
+    await page.getByRole("button", { name: "Chase cam", exact: true }).click();
+    await view(page, true);
+    await screenshot(page, "chase.png");
+    await page.keyboard.press("c");
+    await view(page, false);
     await page
       .getByRole("button", { name: "How to play", exact: true })
       .click();
@@ -208,10 +231,14 @@ async function main() {
     await page.getByRole("button", { name: "Got it" }).click();
     await page.locator("#primary").click();
     await state(page, "playing");
-    const points = await duelCut(page, (key) => page.keyboard.press(key));
+    const points = await duelCut(page, (key) => page.keyboard.press(key), false);
     await page.keyboard.press("p");
     assert.equal(await page.locator("#status").innerText(), "PAUSED");
     const clock = await page.locator("#timer").textContent();
+    await page.locator("#camera").click();
+    await view(page, false);
+    await state(page, "paused");
+    assert.equal(Number(await page.locator("#score").innerText()), points, "Changing lens does not restart a run");
     await wait(1100);
     assert.equal(
       await page.locator("#timer").textContent(),
@@ -228,6 +255,13 @@ async function main() {
     await page.waitForFunction(
       () => document.querySelector("#status").dataset.state === "playing",
     );
+    // Just coast on the outer rail: this run must meet a real moving spark,
+    // without any synthetic collision, input, or direct model mutation.
+    await state(page, "life_lost", 35000);
+    assert.match(await page.locator("#message-copy").innerText(), /spark.*rim/i);
+    assert.equal(await page.locator("#lives").getAttribute("aria-label"), "2 lives remaining");
+    await page.locator("#message-action").click();
+    await state(page, "playing");
     await page.getByRole("button", { name: "Records", exact: true }).click();
     assert.equal(await page.locator(".records-table tbody tr").count(), 1);
     assert.equal(
@@ -314,10 +348,13 @@ async function main() {
     // Both prior selections exist in the async filesystem at different times.
     // Observe the outgoing record and then the *new* selection, never an old
     // matching mode that's still on disk while the next frame flushes.
-    await savedProfile(page, "wake", tracePoints);
+    await page.locator("#camera").click();
+    await view(page, true);
+    await savedProfile(page, "wake", tracePoints, true);
     await changeMode(page, "trace", false);
-    await savedProfile(page, "trace", tracePoints);
+    await savedProfile(page, "trace", tracePoints, true);
     await ready(page);
+    await view(page, true);
     assert.equal(
       await page.locator("body").getAttribute("data-mode"),
       "trace",
@@ -341,7 +378,7 @@ async function main() {
     );
     await context.close();
     console.log(
-      "Desktop: tap-to-bank duel, classic draw, guides, cancelled/confirmed switches, pause, fullscreen, blur and separate persistent records passed.",
+      "Desktop: changed cameras mid-cut, banked in chase, met a rim spark, banked in Free Trace and restored camera, mode and separate ledgers.",
     );
 
     const mobile = await browser.newContext({
@@ -366,36 +403,39 @@ async function main() {
       false,
       "Auto-drive needs no draw button",
     );
+    await touch.locator("#camera").tap();
+    await view(touch, true);
+    assert.ok(await touch.getByRole("button", { name: "Turn left", exact: true }).isVisible());
+    assert.equal(await touch.locator('[data-key="ArrowUp"]').isVisible(), false, "Relative auto-drive offers two turns, not a compass pad");
+    await screenshot(touch, "touch-chase.png");
     await touch.locator("#primary").tap();
     await state(touch, "playing");
-    await duelCut(touch, (key) => touch.locator(`[data-key="${key}"]`).tap());
+    await duelCut(touch, (key) => touch.locator(`[data-key="${key}"]`).tap(), true);
     assert.equal(
       await touch.locator(".held").count(),
       0,
       "A tap steers without sticking",
     );
     await changeMode(touch, "trace", true, true);
+    await view(touch, true);
     assert.ok(await touch.locator(".touch-draw").isVisible());
-    await touch.locator("#primary").tap();
     const cdp = await mobile.newCDPSession(touch);
     async function center(code, id) {
       const r = await touch.locator(`[data-key="${code}"]`).boundingBox();
       return { x: r.x + r.width / 2, y: r.y + r.height / 2, id };
     }
-    // Real simultaneous touch contacts on Draw + D-pad, including pointer release.
-    let touchDepth = 0;
-    for (const key of ["ArrowUp", "ArrowRight", "ArrowDown"]) {
-      await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchStart",
-        touchPoints: [await center("Space", 1), await center(key, 2)],
-      });
-      if (key === "ArrowUp") touchDepth = await reachLength(touch, 4);
-      else if (key === "ArrowRight") await reachLength(touch, touchDepth + 6);
+    // Locate both fingertips BEFORE launch. Resolving bounding boxes on each
+    // leg leaves a stationary, exposed trail while the real ripple advances.
+    // Left turns take east -> north -> west -> south; holding one must travel
+    // straight, not spiral. Use precision draw to exercise its touch chord.
+    const contacts = [await center("SlowDraw", 1), await center("ArrowLeft", 2)];
+    await touch.locator("#primary").tap();
+    for (let leg = 0; leg < 3; leg++) {
+      const before = Number(await touch.locator("#status").getAttribute("data-edges"));
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: contacts });
+      if (leg < 2) await reachLength(touch, before + 3);
       else await scoreAfterBank(touch);
-      await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchEnd",
-        touchPoints: [],
-      });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     }
     assert.equal(
       await touch.locator(".held").count(),
@@ -405,7 +445,7 @@ async function main() {
     await mobile.close();
     assert.deepEqual(errors, [], "No script or renderer errors");
     console.log(
-      "Touch: one-finger duel steering and two-finger Free Trace capture passed. Real single-thread Godot web export OK.",
+      "Touch: chase-camera turns banked with one finger in Wake Duel and two in Free Trace. Real single-thread Godot web export OK.",
     );
   } catch (error) {
     // Keep a useful failure in the Actions check itself without retaining any
