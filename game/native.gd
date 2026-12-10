@@ -7,8 +7,8 @@ const ICON = preload("res://assets/art/mark.svg")
 const TITLE = preload("res://assets/art/wordmark.svg")
 const HEART = preload("res://assets/art/heart.svg")
 const KEY_ICONS := [preload("res://assets/art/key-player.svg"), preload("res://assets/art/key-ripple.svg"), preload("res://assets/art/key-spark.svg"), preload("res://assets/art/key-territory.svg")]
-const DUEL_ICONS := [preload("res://assets/art/key-shuttle.svg"), preload("res://assets/art/key-rival.svg"), preload("res://assets/art/key-wake.svg"), preload("res://assets/art/key-weave.svg"), KEY_ICONS[1], KEY_ICONS[2]]
-const DUEL_KEY := [["Shuttle", "Your rider"], ["Rival", "Opposing rider"], ["Wake", "Live hazard"], ["Weave", "Banked ground"], ["Ripple", "Cuts live wakes"], ["Sparks", "Patrol the rim"]]
+const WAKE_ICONS := [preload("res://assets/art/key-shuttle.svg"), KEY_ICONS[1], KEY_ICONS[2], preload("res://assets/art/key-wake.svg"), preload("res://assets/art/key-weave.svg")]
+const WAKE_KEY := [["Shuttle", "Your rider"], ["Ripple", "Cuts your wake"], ["Sparks", "Patrol the rim"], ["Wake", "Your live cut"], ["Weave", "Banked ground"]]
 const TRACE_KEY := [["Tracer", "Your cursor"], ["Ripple", "Roaming threat"], ["Spark", "Boundary patrol"], ["Territory", "Captured area"]]
 const MINT := Color("62eed8")
 const WHITE := Color("edecf6")
@@ -114,7 +114,7 @@ func setup(field: Control) -> void:
 	reads.best = _label(page, "000000", Vector2(1048, 121), 23, WHITE, true)
 	var cabinet := _box(page, Rect2(38, 203, 849, 506))
 	reads.arena = _label(cabinet, "+   Loom arena", Vector2(18, 10), 17)
-	mode_buttons.wake = _button(cabinet, "Wake Duel", Rect2(388, 7, 113, 30), func(): select_mode("wake"))
+	mode_buttons.wake = _button(cabinet, "Wake Run", Rect2(388, 7, 113, 30), func(): select_mode("wake"))
 	mode_buttons.trace = _button(cabinet, "Free Trace", Rect2(505, 7, 113, 30), func(): select_mode("trace"))
 	reads.status = _label(cabinet, "STANDBY", Vector2(702, 15), 11, MINT, true)
 	_place(cabinet, field, Rect2(1, 44, 847, 405))
@@ -141,16 +141,16 @@ func setup(field: Control) -> void:
 	meter = ColorRect.new()
 	meter.color = MINT
 	_place(track, meter, Rect2(0, 0, 0, 7))
-	reads.goal = _label(stats, "Bank 75% to win the duel.", Vector2(20, 234), 13, MUTED)
+	reads.goal = _label(stats, "Bank 75% to secure the loom.", Vector2(20, 234), 13, MUTED)
 	var legend := _box(page, Rect2(905, 486, 273, 223))
 	_label(legend, "Field key", Vector2(20, 13), 19)
-	for i in DUEL_KEY.size():
-		var y := 46 + i * 28
+	for i in WAKE_KEY.size():
+		var y := 48 + i * 34
 		var tile := _box(legend, Rect2(18, y - 2, 26, 26))
 		key_tiles.append(tile)
-		key_icons.append(_texture(tile, DUEL_ICONS[i], Rect2(4, 4, 18, 18)))
-		key_names.append(_label(legend, DUEL_KEY[i][0], Vector2(54, y), 16))
-		key_captions.append(_label(legend, DUEL_KEY[i][1], Vector2(132, y + 2), 13, MUTED))
+		key_icons.append(_texture(tile, WAKE_ICONS[i], Rect2(4, 4, 18, 18)))
+		key_names.append(_label(legend, WAKE_KEY[i][0], Vector2(54, y), 16))
+		key_captions.append(_label(legend, WAKE_KEY[i][1], Vector2(132, y + 2), 13, MUTED))
 	_label(page, "CONTROLS", Vector2(40, 732), 11, MINT, true)
 	reads.controls = _label(page, "W A S D / Arrows   Move       SPACE   Draw       SHIFT + SPACE   Precision       P   Pause", Vector2(139, 731), 12, MUTED, true)
 	state_message = _label(cabinet, "", Vector2(95, 172), 24)
@@ -177,40 +177,40 @@ func sync(snapshot: Dictionary) -> void:
 	var mode_changed: bool = data.get("mode", "") != snapshot.mode
 	var lens_changed: bool = not data.has("chase") or data.chase != snapshot.chase
 	data = snapshot
-	var duel: bool = data.mode == "wake"
+	var wake: bool = data.mode == "wake"
 	if mode_changed:
 		for mode in mode_buttons:
 			var btn: Button = mode_buttons[mode]
 			btn.add_theme_stylebox_override("normal", _style(Color("1b3636") if mode == data.mode else PANEL, Color("34625b") if mode == data.mode else BORDER, 4))
 			btn.add_theme_color_override("font_color", MINT if mode == data.mode else MUTED)
-		var entries := DUEL_KEY if duel else TRACE_KEY
-		var colors := [Color("193534"), Color("382b27") if duel else Color("38273b"), Color("2f2940") if duel else Color("382f25"), Color("25323c"), Color("38273b"), Color("382f25")]
+		var entries := WAKE_KEY if wake else TRACE_KEY
+		var colors := [Color("193534"), Color("38273b"), Color("382f25"), Color("2f2940") if wake else Color("25323c"), Color("25323c")]
 		for i in key_tiles.size():
-			var y := 46 + i * 28 if duel else 54 + i * 40
+			var y := 48 + i * 34 if wake else 54 + i * 40
 			for part: Control in [key_tiles[i], key_names[i], key_captions[i]]: part.visible = i < entries.size()
 			if i >= entries.size(): continue
 			key_tiles[i].position.y = y - 2
 			key_names[i].position.y = y
 			key_captions[i].position.y = y + 2
 			key_tiles[i].add_theme_stylebox_override("panel", _style(colors[i], colors[i].lightened(.1), 4))
-			key_icons[i].texture = DUEL_ICONS[i] if duel else KEY_ICONS[i]
+			key_icons[i].texture = WAKE_ICONS[i] if wake else KEY_ICONS[i]
 			key_names[i].text = entries[i][0]
 			key_captions[i].text = entries[i][1]
-		reads.arena.text = "+   Loom arena" if duel else "+   Trace field"
-		reads.subtitle.text = "Ride the rail. Weave a wake. Bring it home." if duel else "Draw at your own pace. Bring the line back to safety."
-		reads.metric.text = "BANKS" if duel else "LEVEL"
-		reads.goal.text = "Bank 75% to win the duel." if duel else "Capture 75% to advance."
+		reads.arena.text = "+   Loom arena" if wake else "+   Trace field"
+		reads.subtitle.text = "Ride the rail. Weave a wake. Bring it home." if wake else "Draw at your own pace. Bring the line back to safety."
+		reads.metric.text = "BANKS" if wake else "LEVEL"
+		reads.goal.text = "Bank 75% to secure the loom." if wake else "Capture 75% to advance."
 	if lens_changed or mode_changed:
 		camera_button.text = "Overhead  [C]" if data.chase else "Chase cam  [C]"
 		camera_button.tooltip_text = "Return to the overhead field" if data.chase else "Follow behind the shuttle"
 		var steering := "A / D   Turn left or right" if data.chase else "W A S D / Arrows   Tap to steer"
-		if duel: reads.controls.text = steering + "      AUTO-DRIVE   Always moving      C   Camera      P   Pause"
+		if wake: reads.controls.text = steering + "      AUTO-DRIVE   Always moving      C   Camera      P   Pause"
 		else:
 			steering = "W / S   Forward / back    A / D   Turn" if data.chase else "W A S D / Arrows   Move"
 			reads.controls.text = steering + "    SPACE   Draw    SHIFT + SPACE   Precision    C   Camera    P   Pause"
 	reads.score.text = "%06d" % data.score
 	reads.best.text = "%06d" % data.best
-	reads.level.text = "%02d" % (data.banks if duel else data.level)
+	reads.level.text = "%02d" % (data.banks if wake else data.level)
 	for i in life_icons.size():
 		life_icons[i].modulate = Color("f28dad") if i < data.lives else Color("443140")
 	var percent := String.num(data.coverage, 1).trim_suffix(".0") + "%"
@@ -219,18 +219,18 @@ func sync(snapshot: Dictionary) -> void:
 	reads.time.text = "%02d:%02d" % [int(data.elapsed) / 60, int(data.elapsed) % 60]
 	reads.status.text = {"ready":"STANDBY", "playing":"IN PLAY", "paused":"PAUSED", "life_lost":"SIGNAL LOST", "sector_clear":"SECTOR CLEAR", "victory":"LOOM SECURED", "game_over":"GAME OVER"}[data.state]
 	filament(data.edges)
-	primary_button.text = {"ready":"Launch duel" if duel else "Start game", "playing":"Pause game", "paused":"Resume game", "life_lost":"Continue", "sector_clear":"Next sector", "victory":"New duel", "game_over":"Play again"}[data.state]
+	primary_button.text = {"ready":"Start run" if wake else "Start game", "playing":"Pause game", "paused":"Resume game", "life_lost":"Continue", "sector_clear":"Next sector", "victory":"New run", "game_over":"Play again"}[data.state]
 	mute_button.text = "Sound off" if data.muted else "Sound on"
-	reads.hint.text = (("STEER BACK TO A RAIL" if data.edges > 0 else ("A / D TO TURN" if data.chase else "TURN INWARD TO CUT")) if duel else "HOLD SPACE TO DRAW") if data.state == "playing" else "PRESS ENTER"
+	reads.hint.text = (("STEER BACK TO A RAIL" if data.edges > 0 else ("A / D TO TURN" if data.chase else "TURN INWARD TO CUT")) if wake else "HOLD SPACE TO DRAW") if data.state == "playing" else "PRESS ENTER"
 	restart_button.visible = data.state not in ["ready", "game_over", "victory"]
 	state_message.visible = data.state not in ["ready", "playing"]
-	state_message.text = {"ready":"", "playing":"", "paused":"Game paused\nPress Enter to resume", "life_lost":"%s\n%d %s left  /  Press Enter to reconnect" % [data.reason, data.lives, "life" if data.lives == 1 else "lives"], "sector_clear":"Sector cleared  /  +%d bonus\nPress Enter for the next field" % (500 * data.level), "victory":"Loom secured  /  %s banked\nPress Enter for a new duel" % percent, "game_over":"Game over  /  %06d points\nPress Enter to play again" % data.score}[data.state]
+	state_message.text = {"ready":"", "playing":"", "paused":"Game paused\nPress Enter to resume", "life_lost":"%s\n%d %s left  /  Press Enter to reconnect" % [data.reason, data.lives, "life" if data.lives == 1 else "lives"], "sector_clear":"Sector cleared  /  +%d bonus\nPress Enter for the next field" % (500 * data.level), "victory":"Loom secured  /  %s banked\nPress Enter for a new run" % percent, "game_over":"Game over  /  %06d points\nPress Enter to play again" % data.score}[data.state]
 
 func filament(edges: int) -> void:
 	if data.state != "playing": return
-	var duel: bool = data.mode == "wake"
-	if edges: reads.status.text = ("WAKE %02d" if duel else "LINE %02d") % edges
-	else: reads.status.text = "ON RAIL" if duel else "IN PLAY"
+	var wake: bool = data.mode == "wake"
+	if edges: reads.status.text = ("WAKE %02d" if wake else "LINE %02d") % edges
+	else: reads.status.text = "ON RAIL" if wake else "IN PLAY"
 
 func dialog_open() -> bool:
 	return is_instance_valid(modal)
@@ -255,10 +255,10 @@ func open_dialog(kind: String) -> void:
 	var body := ""
 	if kind == "guide":
 		if data.mode == "wake":
-			body = "01   Tap WASD or an arrow to steer. The shuttle coasts and\n        rounds rail corners. In chase cam, tap A/D to turn.\n\n02   Cut into open space; return at a different rail point.\n        Bank the side without the rival and ride its new border.\n\n03   Avoid both live wakes and the rival. The roaming ripple\n        cuts exposed filament; two sparks patrol the outer rim.\n\nBank 75% to win.  C: change camera.  P: pause."
+			body = "01   Tap WASD or an arrow to steer. The shuttle coasts and\n        rounds rail corners. In chase cam, tap A/D to turn.\n\n02   Cut into open space; return at a different rail point.\n        Bank the side without the ripple; ride its new border.\n\n03   Don’t cross your live wake. The ripple can cut it anywhere;\n        two sparks patrol the outer rim in opposite directions.\n\nBank 75% to win.  C: change camera.  P: pause."
 		else: body = "01   Steer with WASD or arrows. In chase cam, hold W/S to\n        go forward/back, A/D to turn once and keep moving.\n\n02   Hold Space to leave safety. Return to the rim or woven\n        ground to bank the region without the roaming ripple.\n\n03   Protect your line from the ripple; avoid both rim sparks.\n        Capture 75% to advance. Shift + Space: double score.\n\nC: change camera.  P: pause."
 	elif kind == "records":
-		body = ("WAKE DUEL" if data.mode == "wake" else "FREE TRACE") + "    /    LOCAL RECORDS\n\n"
+		body = ("WAKE RUN" if data.mode == "wake" else "FREE TRACE") + "    /    LOCAL RECORDS\n\n"
 		if data.records.is_empty(): body += "No runs recorded yet.\n\nComplete a run to put your score on the board."
 		for i in data.records.size():
 			var r: Dictionary = data.records[i]

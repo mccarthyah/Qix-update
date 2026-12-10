@@ -16,7 +16,7 @@
   const icon = (name) =>
     `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const labels = {
-    victory: ["LOOM SECURED", "New duel", "to replay"],
+    victory: ["LOOM SECURED", "New run", "to replay"],
     ready: ["STANDBY", "Start game", "to start"],
     playing: ["IN PLAY", "Pause game", "to pause"],
     paused: ["PAUSED", "Resume game", "to resume"],
@@ -59,15 +59,14 @@
     ArrowRight: "right",
   };
 
-  const modeNames = { wake: "Wake Duel", trace: "Free Trace" };
+  const modeNames = { wake: "Wake Run", trace: "Free Trace" };
   const keysByMode = {
     wake: [
       ["shuttle", "Shuttle", "Your rider", "player"],
-      ["rival", "Rival", "Opposing rider", "rival"],
-      ["wake", "Wake", "Live hazard", "filament"],
-      ["weave", "Weave", "Banked ground", "territory"],
-      ["ripple", "Ripple", "Cuts live wakes", "ripple"],
+      ["ripple", "Ripple", "Cuts your wake", "ripple"],
       ["spark", "Sparks", "Patrol the rim", "spark"],
+      ["wake", "Wake", "Your live cut", "filament"],
+      ["weave", "Weave", "Banked ground", "territory"],
     ],
     trace: [
       ["player", "Tracer", "Your cursor", "player"],
@@ -81,7 +80,7 @@
   const terminal = (state) => ["ready", "game_over", "victory"].includes(state);
   function renderMode(mode) {
     drawnMode = mode;
-    const duel = mode === "wake";
+    const autoDrive = mode === "wake";
     document.body.dataset.mode = mode;
     document.querySelectorAll("[data-mode-choice]").forEach((button) => {
       button.setAttribute(
@@ -89,13 +88,13 @@
         String(button.dataset.modeChoice === mode),
       );
     });
-    $("game-subtitle").textContent = duel
+    $("game-subtitle").textContent = autoDrive
       ? "Ride the rail. Weave a wake. Bring it home."
       : "Draw at your own pace. Bring the line back to safety.";
-    $("metric-label").textContent = duel ? "BANKS" : "LEVEL";
-    $("arena-title").textContent = duel ? "Loom arena" : "Trace field";
-    $("goal-hint").innerHTML = duel
-      ? "Bank <b>75%</b> to win the duel."
+    $("metric-label").textContent = autoDrive ? "BANKS" : "LEVEL";
+    $("arena-title").textContent = autoDrive ? "Loom arena" : "Trace field";
+    $("goal-hint").innerHTML = autoDrive
+      ? "Bank <b>75%</b> to secure the loom."
       : "Capture <b>75%</b> to advance.";
     [...$("field-key").children].forEach((row, i) => {
       row.hidden = !keysByMode[mode][i];
@@ -109,15 +108,15 @@
     });
   }
 
-  function renderControls(duel, chase) {
+  function renderControls(autoDrive, chase) {
     document.body.dataset.view = chase ? "chase" : "overhead";
     $("camera").setAttribute("aria-pressed", String(chase));
     $("camera").title = chase ? "Return to overhead view (C)" : "Switch to chase camera (C)";
-    $("move-description").textContent = chase ? (duel ? "Turn" : "Drive") : duel ? "Steer" : "Move";
+    $("move-description").textContent = chase ? (autoDrive ? "Turn" : "Drive") : autoDrive ? "Steer" : "Move";
     const steer = chase
-      ? (duel ? "Tap left or right to turn." : "Hold up or down to move forward or back. Hold left or right to turn and move.")
-      : (duel ? "Tap WASD or arrows to steer." : "Move with WASD or arrows.");
-    canvas.setAttribute("aria-label", `${modeNames[model.mode]}, ${chase ? "chase" : "overhead"} view. ${steer} ${duel ? "Return to a rail to bank." : "Hold Space to draw."} C changes camera. P pauses.`);
+      ? (autoDrive ? "Tap left or right to turn." : "Hold up or down to move forward or back. Hold left or right to turn and move.")
+      : (autoDrive ? "Tap WASD or arrows to steer." : "Move with WASD or arrows.");
+    canvas.setAttribute("aria-label", `${modeNames[model.mode]}, ${chase ? "chase" : "overhead"} view. ${steer} ${autoDrive ? "Return to a rail to bank." : "Hold Space to draw."} C changes camera. P pauses.`);
     const names = chase ? ["Turn left", "Forward", "Back", "Turn right"] : ["Move left", "Move up", "Move down", "Move right"];
     const symbols = chase ? ["↶", "↑", "↓", "↷"] : ["←", "↑", "↓", "→"];
     document.querySelectorAll(".dpad button").forEach((b, i) => {
@@ -132,13 +131,13 @@
     const modeChanged = drawnMode !== model.mode;
     if (modeChanged) renderMode(model.mode);
     if (modeChanged || before.chase !== model.chase) renderControls(model.mode === "wake", model.chase);
-    const duel = model.mode === "wake";
+    const autoDrive = model.mode === "wake";
     const [stateLabel, defaultAction, hint] = labels[model.state];
     const action =
-      duel && model.state === "ready" ? "Launch duel" : defaultAction;
+      autoDrive && model.state === "ready" ? "Start run" : defaultAction;
     $("score").textContent = pad(model.score, 6);
     $("best").textContent = pad(model.best, 6);
-    $("level").textContent = pad(duel ? model.banks : model.level);
+    $("level").textContent = pad(autoDrive ? model.banks : model.level);
     document.querySelector(".field-number").textContent =
       `/ ${pad(model.level)}`;
     $("timer").textContent = time(model.elapsed);
@@ -155,7 +154,7 @@
       heart.classList.toggle("empty", i >= model.lives),
     );
     $("status").dataset.state = model.state;
-    const driving = duel && model.state === "playing";
+    const driving = autoDrive && model.state === "playing";
     $("status").lastElementChild.textContent = stateLabel;
     filament(model.edges || 0);
     $("touch-hint").textContent = driving
@@ -170,14 +169,14 @@
     );
     $("enter-hint").textContent =
       model.state === "playing"
-        ? duel
+        ? autoDrive
           ? model.edges > 0
             ? "steer back to a rail"
             : "turn inward to cut"
           : "hold to draw"
         : hint;
     $("hint-key").textContent =
-      model.state === "playing" ? (duel ? (model.chase ? "A/D" : "WASD") : "Space") : "Enter";
+      model.state === "playing" ? (autoDrive ? (model.chase ? "A/D" : "WASD") : "Space") : "Enter";
     $("hint-icon").style.display = model.state === "playing" ? "none" : "";
     $("restart").hidden = terminal(model.state);
     $("sound-label").textContent = model.muted ? "Sound off" : "Sound on";
@@ -187,7 +186,7 @@
     if (!$("field-message").hidden) {
       const msg = {
         victory: [
-          "DUEL COMPLETE",
+          "RUN COMPLETE",
           "Loom secured",
           `${model.coverage}% banked in ${model.banks} cuts. +500 finish bonus.`,
         ],
@@ -197,7 +196,7 @@
           "Your field is safe. Resume when you’re ready.",
         ],
         life_lost: [
-          duel ? "SHUTTLE INTERRUPTED" : "TRACER INTERRUPTED",
+          autoDrive ? "SHUTTLE INTERRUPTED" : "TRACER INTERRUPTED",
           "Signal lost",
           `${model.reason} ${model.lives} ${model.lives === 1 ? "life" : "lives"} left.`,
         ],
@@ -209,7 +208,7 @@
         game_over: [
           "END OF RUN",
           "Game over",
-          `${pad(model.score, 6)} points · ${duel ? `${model.banks} banks` : `Sector ${pad(model.level)}`} · ${time(model.elapsed)}`,
+          `${pad(model.score, 6)} points · ${autoDrive ? `${model.banks} banks` : `Sector ${pad(model.level)}`} · ${time(model.elapsed)}`,
         ],
       }[model.state];
       $("message-kicker").textContent = msg[0];
@@ -237,10 +236,10 @@
     chip.dataset.edges = String(edges);
     chip.dataset.live = String(model.state === "playing" && edges > 0);
     if (model.state !== "playing") return;
-    const duel = model.mode === "wake";
+    const autoDrive = model.mode === "wake";
     chip.lastElementChild.textContent = edges
-      ? `${duel ? "WAKE" : "LINE"} ${pad(edges)}`
-      : duel
+      ? `${autoDrive ? "WAKE" : "LINE"} ${pad(edges)}`
+      : autoDrive
         ? "ON RAIL"
         : "IN PLAY";
   }
@@ -422,10 +421,10 @@
       <div class="dialog-note"><b>Precision draw:</b> hold Shift + Space (or 2× draw on touch) for the entire line. Move slower and earn double points.</div>
       <p class="guide-camera"><b>Chase cam (C):</b> hold ↑/↓ to go forward/back, or ←/→ to turn once and move. The corner map stays north-up. Tap Chase cam again for overhead.</p>
       <div class="dialog-actions"><button class="primary" data-close>Got it ${icon("chev")}</button></div>`,
-    wake: `<h2 id="dialog-title">How to play</h2><p class="dialog-intro">Wake Duel · one shuttle, one rival, one field. Bank 75% to win.</p>
+    wake: `<h2 id="dialog-title">How to play</h2><p class="dialog-intro">Wake Run · one shuttle against the ripple and rim patrols. Bank 75% to win.</p>
       <ol class="guide-steps"><li><span class="step-number">01</span><div><strong>Steer, don’t stop</strong><p>Your shuttle moves on its own and follows the rail around corners. Tap an arrow, WASD, or the touch pad to choose a direction at the next junction. No U-turns.</p></div></li>
-      <li><span class="step-number">02</span><div><strong>Turn your wake into a rail</strong><p>Steer into open space. Return to a different point on a safe rail to bank the area without the rival. The new border is yours to ride.</p></div></li>
-      <li><span class="step-number">03</span><div><strong>Watch the moving threats</strong><p>The pink ripple can cut any exposed segment. Two gold sparks patrol the outer rim in opposite directions. Avoid the rival and both live wakes. A rival that hits a wake stalls; its broken strands stay solid until they vanish.</p></div></li></ol>
+      <li><span class="step-number">02</span><div><strong>Turn your wake into a rail</strong><p>Steer into open space. Return to a different point on a safe rail to bank the area without the ripple. The new border is yours to ride.</p></div></li>
+      <li><span class="step-number">03</span><div><strong>Watch the moving threats</strong><p>The pink ripple can cut any exposed segment. Two gold sparks patrol the outer rim in opposite directions. Crossing your own live wake also costs a life.</p></div></li></ol>
       <div class="dialog-note"><b>First cut:</b> from the bottom rail, tap ↑, wait a moment, tap ←, then ↓. Your shuttle keeps going between taps.</div>
       <p class="guide-camera"><b>Chase cam (C):</b> tap A/D or ←/→ to turn left/right from the shuttle’s seat. For that same first cut, make three spaced left turns. The corner map stays north-up.</p>
       <div class="dialog-actions"><button class="primary" data-close>Got it ${icon("chev")}</button></div>`,

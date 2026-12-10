@@ -15,7 +15,7 @@ func run_all(check: Callable) -> void:
 	check.call(f.save(old) == OK, "create a v1 profile fixture")
 	var p := Profile.new()
 	p.restore(dest, old)
-	check.call(p.mode == "wake" and p.muted and p.best == {"trace": 150, "wake": 0}, "import v1 mute preference and classic high score without giving duel points")
+	check.call(p.mode == "wake" and p.muted and p.best == {"trace": 150, "wake": 0}, "import v1 mute preference and classic high score without giving Wake Run points")
 	check.call(p.records.trace == [record] and p.records.wake.is_empty() and not p.chase, "classic records stay in Free Trace; existing profiles default to overhead")
 	f.load(old)
 	check.call(not f.has_section_key("cabinet", "version") and FileAccess.file_exists(dest), "native migration does not change the old profile")

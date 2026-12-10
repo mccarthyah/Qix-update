@@ -1,4 +1,4 @@
-"""Original Wakewright lettering, electric boat shuttles, and loom diagram.
+"""Original Wakewright lettering, electric shuttle, and loom diagram.
 All shapes originate here, not in reference images. Standard library only.
 """
 from pathlib import Path
@@ -37,14 +37,9 @@ for ch in 'WAKEWRIGHT':
     advance, d=glyphs[ch]; letters+=f'<path transform="translate({x} 0)" d="{d}"/>'; x+=advance+3
 save('wordmark',x+12,49,'<g fill="#f0f5ef" fill-rule="evenodd" transform="translate(9 3) skewX(-10)">'+letters+'</g>')
 
-# A real bobbin opening, two independent runners, copper windings and an eye at
-# the tip. A short, notched double-prong with an offset spindle denotes the rival.
-def shuttle(rival=False):
-    light = '#ffdfa1' if rival else '#c7fff0'
-    mid = '#fb995d' if rival else '#68e3cc'
-    dark = '#90485b' if rival else '#227783'
-    deep = '#462e48' if rival else '#16424c'
-    bot = '#251f34' if rival else '#102733'
+# The player's shuttle has two runners, a copper bobbin, and an eye at the tip.
+def shuttle():
+    light, mid, dark, deep, bot = '#c7fff0', '#68e3cc', '#227783', '#16424c', '#102733'
     s = path('M15 64L-1 46L53 27L137 20L188 34L233 59L243 66L195 86L106 105L49 97Z','#020b13',a=.66)
     # An undercut below the highlights makes the two rails read in perspective.
     s+=path('M8 51L53 30L131 18L191 31L238 58V69L190 88L103 103L44 93L12 76L20 63Z',bot,dark,1.2)
@@ -73,11 +68,7 @@ def shuttle(rival=False):
     s+=path('M25 53L46 45L64 45L52 52L30 58Z',light)
     s+=path('M18 58L32 60L49 55L37 65L22 64L12 69Z',deep)
     s+=path('M158 37L181 39L214 49L235 49L246 56L238 60L209 58L184 51L161 51L151 46Z',mid)
-    if rival:
-        s+=path('M189 41L219 42L250 48L223 51L201 48Z',light)
-        s+=path('M192 65L218 61L247 62L228 70L205 73Z',light)
-    else:
-        s+=path('M171 38L185 39L213 47L236 48L247 55L224 53L182 44Z',light)
+    s+=path('M171 38L185 39L213 47L236 48L247 55L224 53L182 44Z',light)
     s+=path('M172 49L180 47L196 49L185 52Z','#fff2b9')
     for bx,by in [(41,27),(123,20),(160,28),(206,47),(51,79),(119,84),(171,74)]:
         s+=dot(bx,by,1.45,deep)+dot(bx-.4,by-.5,.55,'#effff3')
@@ -85,15 +76,14 @@ def shuttle(rival=False):
     for i in range(4): s+=path(f'M{65+5*i} {83+i*.42}l4 -2',stroke=dark,w=1.2)
     return s
 
-mint=shuttle(); ember=shuttle(True)
-save('shuttle',254,114,mint);save('rival',254,114,ember)
+mint=shuttle()
+save('shuttle',254,114,mint)
 save('key-shuttle',24,24,path('M2 7L15 5L23 12L14 18L2 17L6 12Z','#63ead3')+path('M7 10L15 9L17 12L13 14H7L9 12Z','#14383d'))
-save('key-rival',24,24,path('M2 5L12 6L23 10L16 12L23 14L12 18L2 19L6 12Z','#ffad7c')+path('M7 10L14 12L7 14Z','#402e32'))
-save('key-wake',24,24,path('M2 15H9V8H22',stroke='#baffdf',w=1.8)+path('M3 20h3m3 0h5v-7h8',stroke='#ffad7c',w=1.6))
+save('key-wake',24,24,path('M3 18H10V7H21',stroke='#64e4cb',w=4,a=.2)+path('M3 18H10V7H21',stroke='#baffdf',w=1.8)+dot(3,18,2,'#64e4cb'))
 save('key-weave',24,24,rect(3,3,18,18,'#16363d')+path('M3 3H21V21H3Z M3 9H21M3 15H21M8 3V10M8 12V21M15 3V14M15 16V21',stroke='#7be0c6',w=1.3))
 
 # Registration plate. The fine grid is the real 96 x 44 driving lattice.
-# Darker thin guides let the bright rails and hazardous double strand dominate.
+# Darker thin guides let the bright rails and live filament dominate.
 plate = ('<defs><radialGradient id="glass"><stop stop-color="#162630"/>'
          '<stop offset="1" stop-color="#101923"/></radialGradient></defs>\n')
 plate+=rect(0,0,1000,480,'#0b1019')+rect(22,19,956,442,'url(#glass)')
@@ -139,20 +129,13 @@ for i in range(22):
        f'S{487+spread*.8:.2f} {203-spread*1.15:.2f} 522 {206+spread*.05:.2f}')
     col=f'#{round(68+94*t):02x}{round(193+52*t):02x}{round(207-18*t):02x}'
     s+=path(d,stroke=col,w=3.8,a=.045)+path(d,stroke=col,w=1.14,a=.83)
-# Rival route, an angular double strand with visible fading gaps at its tail.
-for off in [-2.5,2.5]:
-    d=f'M{883+off} 100V{246+off}L{863+off} {266+off}H{756+off}L{742+off} {280+off}V{330+off}H682'
-    s+=path(d,stroke='#ff9369',w=9,a=.06)+path(d,stroke='#f1a37b',w=1.55,a=.76)
-for i in range(9):
-    s+=rect(877,98+i*9,12,4,'#111923',max(.03,.95-i*.11))
 # Leader lines and machine registration marks are not collisions.
-s+=path('M650 135l17-31h59M537 269l-14 24h-40M682 358l-16 25h-57',stroke='#94becc',w=.95,a=.63)
-for x,y in [(667,104),(523,293),(666,383)]:s+=dot(x,y,2,'#b8d7d5',.7)
+s+=path('M650 135l17-31h59M537 269l-14 24h-40',stroke='#94becc',w=.95,a=.63)
+for x,y in [(667,104),(523,293)]:s+=dot(x,y,2,'#b8d7d5',.7)
 for x in [448,806]:
     for y in [97,269]:
         dx=9 if x==448 else -9;dy=9 if y==97 else -9
         s+=path(f'M{x+dx} {y}h{-dx}v{dy}',stroke='#7ebbb4',w=1,a=.55)
 s+=f'<g transform="translate(637 179) rotate(-13) scale(1.07) translate(-127 -57)">{mint}</g>'
-s+=f'<g transform="translate(630 333) rotate(172) scale(.49) translate(-127 -57)">{ember}</g>'
 save('loom-attract',1000,480,s)
 print('Wakewright lettering and loom artwork rebuilt.')

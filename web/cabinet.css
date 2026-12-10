@@ -1831,11 +1831,6 @@ body[data-mode="trace"] .wake-only {
   );
   transform: skew(-10deg);
 }
-.legend-icon.rival {
-  color: #f4a46e;
-  background: #372b28;
-  border-color: #564034;
-}
 .legend-icon.filament {
   color: #c6a7e7;
   background: #30283a;
@@ -1975,7 +1970,7 @@ body[data-mode="wake"][data-view="chase"] .dpad button { min-width: 58px; min-he
   .game-deck .primary { padding-inline: 10px; }
 }
 @media (max-width: 360px) { .camera-switch .icon { display: none; } }
-/* In duel chase the shuttle supplies forward motion; only the two turn
+/* In auto-drive chase the shuttle supplies forward motion; only the two turn
    inputs belong on the quick-reference strip. */
 body[data-mode="wake"][data-view="chase"] .key-row kbd:nth-child(odd) { display: none; }
 @media (max-width: 360px) { .game-deck .timer { display: none; } }

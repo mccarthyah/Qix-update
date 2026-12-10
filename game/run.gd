@@ -3,7 +3,7 @@ extends "res://game/patrolled_run.gd"
 
 func _reset_actors() -> void:
 	heading = Vector2i.RIGHT
-	reset_hazards(Vector2(W * .54, H * .45), rng)
+	reset_hazards(Vector2(W * .54, H * .45))
 
 func tick(delta: float, direction: Vector2i, draw: bool, slow: bool) -> void:
 	if state != "playing": return
@@ -11,7 +11,7 @@ func tick(delta: float, direction: Vector2i, draw: bool, slow: bool) -> void:
 	sector_time += delta
 	invincible = maxf(0.0, invincible - delta)
 	gain_glow = maxf(0.0, gain_glow - delta)
-	advance_hazards(delta, rng)
+	advance_hazards(delta)
 	if _threat_collision(): return
 	if direction == Vector2i.ZERO:
 		step_clock = 0.0
@@ -64,4 +64,4 @@ func step(direction: Vector2i, draw: bool, slow: bool = false) -> void:
 	trail_vertices[next] = true
 	heading = direction
 	player = next
-	if safe_vertex(next): _seal_from(Vector2i(ripple.floor()), 2 if precision else 1, (2 if precision else 1) * level)
+	if safe_vertex(next): bank_cut(2 if precision else 1, (2 if precision else 1) * level)

@@ -12,8 +12,6 @@ const AURA = preload("res://assets/art/aura.svg")
 const LOOM = preload("res://assets/art/loom-field.svg")
 const STUDY = preload("res://assets/art/loom-attract.svg")
 const SHUTTLE = preload("res://assets/art/shuttle.svg")
-const RIVAL = preload("res://assets/art/rival.svg")
-const EMBER := Color("ffac7e")
 const MONO = preload("res://assets/fonts/mono.ttf")
 const DESIGN := Vector2(1000, 480)
 const GLASS := Rect2(22, 19, 956, 442)
@@ -95,7 +93,7 @@ func _cache_territory() -> void:
 			var rect := Rect2(_pos(Vector2(left, y)), Vector2((x - left) * UNIT.x, UNIT.y))
 			fills.append(rect)
 			inks.append(ink)
-			if run.is_duel():
+			if run.is_auto_drive():
 				for t in [.25, .75]:
 					var yy := rect.position.y + UNIT.y * float(t)
 					hatches[0].append(Vector2(rect.position.x, yy))
@@ -124,9 +122,9 @@ func _draw() -> void:
 	var scale_factor := Vector2.ONE * minf(size.x / DESIGN.x, size.y / DESIGN.y)
 	origin = (size - DESIGN * scale_factor) * .5
 	draw_set_transform(origin, 0, scale_factor)
-	draw_texture_rect(LOOM if run.is_duel() else PLATE, Rect2(Vector2.ZERO, DESIGN), false)
+	draw_texture_rect(LOOM if run.is_auto_drive() else PLATE, Rect2(Vector2.ZERO, DESIGN), false)
 	if run.state == "ready":
-		if run.is_duel():
+		if run.is_auto_drive():
 			_draw_study(scale_factor)
 			return
 		draw_texture_rect(DEMO, Rect2(Vector2.ZERO, DESIGN), false)
@@ -143,7 +141,7 @@ func _draw() -> void:
 		if hatches[n].size(): draw_multiline(hatches[n], Color(col, .28), .9, true)
 		if edges[n].size(): draw_multiline(edges[n], Color(col, .94), 1.55, true)
 	_draw_hazards(scale_factor)
-	if run is Wake: _draw_duel(run as Wake, scale_factor)
+	if run is Wake: _draw_wake(run as Wake, scale_factor)
 	else: _draw_trace(run as Trace)
 	if run.gain_glow > 0.0 and run.last_gain > 0:
 		var label_pos := _pos(run.last_bank) + Vector2(10, -12 if low_motion else -12 - 18 * (1.25 - run.gain_glow))
@@ -200,7 +198,7 @@ func _tag(p: Vector2, left: bool) -> void:
 
 func _draw_hazards(scale_factor: Vector2) -> void:
 	var center := _pos(run.ripple_position())
-	var extent := Vector2(98,76) * run.ripple_scale
+	var extent := Vector2(98,76)
 	_ribbon(center,extent,0.0 if low_motion else .14*sin(run.sector_time*.71),scale_factor)
 	for i in 2: _rim_spark(run.spark_distance(i==0), i==0)
 
@@ -224,13 +222,12 @@ func _draw_study(scale_factor: Vector2) -> void:
 	var ripple_at := Vector2(230+16*sin(phase*.49),142+9*cos(phase*.6))
 	_ribbon(ripple_at, Vector2(175,112),-.15, scale_factor)
 	draw_line(ripple_at+Vector2(46,-14),Vector2(307,101),Color("91799f"),1,true)
-	draw_string(MONO,Vector2(312,102),"03  RIPPLE",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("f6b9e6"))
+	draw_string(MONO,Vector2(312,102),"02  RIPPLE",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("f6b9e6"))
 	_rim_spark(75+phase*3.7,true)
 	_rim_spark(232-phase*3.4,false)
 	draw_string(MONO, Vector2(40, 46), "PLATE 01   /   ELECTRIC LOOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("87a19e"))
 	draw_string(MONO, Vector2(673, 99), "01  SHUTTLE", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MINT)
 	draw_string(MONO, Vector2(433, 309), "WARP FILAMENT", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("93b7ba"))
-	draw_string(MONO, Vector2(603, 398), "02  RIVAL", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, EMBER)
 	draw_string(MONO, Vector2(822, 442), "FIG. A  /  STANDBY", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("87969e"))
 	if not low_motion:
 		var f := fmod(clock * .44, 1.0)
@@ -238,47 +235,23 @@ func _draw_study(scale_factor: Vector2) -> void:
 		draw_line(p - Vector2(10, 0), p, Color(MINT, sin(f * PI) * .75), 2, true)
 		draw_circle(p, 3.0, Color(MINT, sin(f * PI) * .45), true, -1, true)
 
-func _draw_duel(duel: Wake, scale_factor: Vector2) -> void:
-	var head := _pos(duel.visual_position(duel.previous_player, duel.player))
-	var opponent := _pos(duel.visual_position(duel.previous_rival, duel.rival))
-	for strand in duel.rival_wake:
-		var a := _pos(strand.a)
-		var b := _pos(strand.b)
-		if strand.b == duel.rival and strand.a == duel.previous_rival: b = opponent
-		var life := clampf(float(strand.expiry - duel.beat) / Wake.WAKE_TICKS, 0, 1)
-		var col := Color(EMBER, .42 + .58 * life)
-		var side := (b - a).normalized().orthogonal() * 2.0
-		if life < .4:
-			# Gaps signal imminent expiry even without colour vision.
-			draw_line(a + side, a.lerp(b, .65) + side, col, 1.8, true)
-			draw_line(a.lerp(b, .35) - side, b - side, col, 1.4, true)
-		else:
-			draw_line(a, b, Color(EMBER, .12), 8, true)
-			draw_line(a + side, b + side, col, 1.75, true)
-			draw_line(a - side, b - side, col, 1.15, true)
-	if duel.trail.size() > 1:
+func _draw_wake(wake: Wake, scale_factor: Vector2) -> void:
+	var head := _pos(wake.rider_position())
+	if wake.trail.size() > 1:
 		var path := PackedVector2Array()
-		for i in range(duel.trail.size() - 1): path.append(_pos(duel.trail[i]))
+		for i in range(wake.trail.size() - 1): path.append(_pos(wake.trail[i]))
 		path.append(head)
 		draw_polyline(path, Color(MINT, .08), 12, true)
 		draw_polyline(path, Color(MINT, .32), 5, true)
 		draw_polyline(path, Color("baffdf"), 2, true)
-		var latch := _pos(duel.anchor)
+		var latch := _pos(wake.anchor)
 		draw_circle(latch, 5, Color("194847"), true, -1, true)
 		draw_arc(latch, 6, 0, TAU, 24, MINT, 1.3, true)
-	_draw_rider(SHUTTLE, head, duel.heading, MINT, scale_factor)
-	_draw_rider(RIVAL, opponent, duel.rival_heading, EMBER, scale_factor)
-	if duel.beat < duel.stalled_until:
-		draw_arc(opponent, 20, .3, 2.65, 24, EMBER, 1.6, true)
-		draw_arc(opponent, 20, 3.45, 5.8, 24, EMBER, 1.6, true)
-		draw_string(MONO, (opponent + Vector2(19, -14)).clamp(Vector2(25, 42), Vector2(916, 448)), "STALL", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, EMBER)
-	if duel.banks == 0 and duel.elapsed < 7 and duel.trail.is_empty(): _tag(head, false)
-
-func _draw_rider(sprite: Texture2D, at: Vector2, facing: Vector2i, color: Color, scale_factor: Vector2) -> void:
-	draw_circle(at, 16.0, Color(color, .065), true, -1, true)
-	draw_set_transform(origin + at * scale_factor, Vector2(facing).angle(), scale_factor)
-	draw_texture_rect(sprite, Rect2(-16, -7.5, 32, 15), false)
+	draw_circle(head, 16.0, Color(MINT, .065), true, -1, true)
+	draw_set_transform(origin + head * scale_factor, Vector2(wake.heading).angle(), scale_factor)
+	draw_texture_rect(SHUTTLE, Rect2(-16, -7.5, 32, 15), false)
 	draw_set_transform(origin, 0, scale_factor)
+	if wake.banks == 0 and wake.elapsed < 7 and wake.trail.is_empty(): _tag(head, false)
 
 func _map_point(v: Vector2, r: Rect2) -> Vector2:
 	return r.position + v * r.size / Vector2(Lattice.W,Lattice.H)
@@ -312,13 +285,6 @@ func _chase_overlay() -> void:
 	else:
 		for pt in run.trail: line.append(_map_point(pt,map))
 	if line.size()>1: draw_polyline(line,MINT,1.3,true)
-	if run is Wake:
-		var duel := run as Wake
-		if run.state == "ready":
-			for i in range(1,Chase.PREVIEW_RIVAL.size()): draw_line(_map_point(Chase.PREVIEW_RIVAL[i-1],map),_map_point(Chase.PREVIEW_RIVAL[i],map),EMBER,1,true)
-		else:
-			for s in duel.rival_wake: draw_line(_map_point(s.a,map),_map_point(s.b,map),Color(EMBER,.65),1,true)
-		draw_rect(Rect2(_map_point(lens.map_rival,map)-Vector2(2,2),Vector2(4,4)),EMBER)
 	for spark in lens.map_sparks: draw_circle(_map_point(spark,map),2.5,GOLD,true,-1,true)
 	var knot := _map_point(lens.map_ripple,map)
 	draw_colored_polygon(PackedVector2Array([knot+Vector2.UP*3.7,knot+Vector2.RIGHT*3.7,knot+Vector2.DOWN*3.7,knot+Vector2.LEFT*3.7]),Color("ff84da"))

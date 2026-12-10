@@ -32,7 +32,11 @@ def main():
         engine.mkdir(parents=True, exist_ok=True)
         subprocess.run(godot + ["--export-release", "Web", str(engine / "index.html")], check=True)
         shutil.copytree(ROOT / "web", site, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".gdignore"))
-        shutil.copytree(ROOT / "assets/art", site / "art", dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.import"))
+        # This directory is generated; don't ship retired sprites on repeat exports.
+        art = site / "art"
+        if art.exists():
+            shutil.rmtree(art)
+        shutil.copytree(ROOT / "assets/art", art, ignore=shutil.ignore_patterns("*.import"))
         copy_notices(site)
         (site / ".nojekyll").touch()
         for name in ["index.wasm", "index.js", "index.pck"]:

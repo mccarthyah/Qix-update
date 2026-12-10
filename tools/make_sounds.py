@@ -26,7 +26,7 @@ for name, notes in {
         w.writeframes(struct.pack('<'+'h'*len(samples),*samples))
 
 # Short original damped string/chord cues, independent of any game soundtrack.
-for name, tones, length in [('pluck',[(349,0)],.15),('weave',[(349,0),(440,.025),(523,.05),(698,.085)],.36),('stall',[(180,0),(135,.045)],.16)]:
+for name, tones, length in [('pluck',[(349,0)],.15),('weave',[(349,0),(440,.025),(523,.05),(698,.085)],.36)]:
     samples=[]
     for i in range(int(22050*length)):
         amplitude=0.0

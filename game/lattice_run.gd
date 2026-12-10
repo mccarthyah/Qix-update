@@ -103,7 +103,7 @@ func toggle_pause() -> void:
 	step_clock = 0.0
 	changed.emit()
 
-func is_duel() -> bool:
+func is_auto_drive() -> bool:
 	return false
 
 func _reset_actors() -> void:
@@ -116,9 +116,6 @@ func queue_turn(_direction: Vector2i) -> void:
 	pass
 
 func clear_steering() -> void:
-	pass
-
-func _after_bank() -> void:
 	pass
 
 func _on_respawn() -> void:
@@ -182,12 +179,11 @@ func _seal_from(seed_cell: Vector2i, ink: int, multiplier: int) -> void:
 	last_bank = player
 	anchor = player
 	_clear_trail()
-	_after_bank()
 	territory_changed.emit()
 	if claimed * 100 >= GOAL * W * H:
-		state = "victory" if is_duel() else "sector_clear"
+		state = "victory" if is_auto_drive() else "sector_clear"
 		score += 500 * level
-		if is_duel(): bank_run()
+		if is_auto_drive(): bank_run()
 		sound.emit("clear")
 	else: sound.emit("claim")
 	changed.emit()

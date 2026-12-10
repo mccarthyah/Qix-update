@@ -61,10 +61,10 @@ func _spool(z1: float, z2: float, radius: float, ink: Color) -> void:
 		tri(Vector3(0,.47,z2),c+dz,d+dz,ink.darkened(.28))
 		tri(Vector3(0,.47,z1),d,c,ink.darkened(.2))
 
-func shuttle(rival: bool) -> ArrayMesh:
-	var enamel := Color("ffac73") if rival else Color("80f1d5")
-	var edge := Color("ffe8af") if rival else Color("d5fff0")
-	var frame := Color("845366") if rival else Color("356a7a")
+func shuttle() -> ArrayMesh:
+	var enamel := Color("80f1d5")
+	var edge := Color("d5fff0")
+	var frame := Color("356a7a")
 	box(Vector3(0,.24,.12),Vector3(1.14,.22,1.75),frame.darkened(.48))
 	_spool(-.94,.98,.115,Color("cbb38d"))
 	_spool(-.56,.58,.25,Color("a36c64"))

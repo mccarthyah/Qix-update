@@ -2,16 +2,13 @@ extends SubViewport
 ## An optical view onto the SAME lattice. No physics bodies, game timers or
 ## input here. One unit in X/Z is one edge in the simulation.
 const Game = preload("res://game/patrolled_run.gd")
-const Wake = preload("res://game/wake_run.gd")
 const MeshPen = preload("res://game/loom_mesh.gd")
 const Ripple = preload("res://game/ripple_shape.gd")
 const FLOOR = preload("res://game/loom_floor.gdshader")
 const SKY = preload("res://game/loom_sky.gdshader")
 const WAKE_INK := Color("7dfad6")
-const RIVAL_INK := Color("ff965d")
 const PRECISION_INK := Color("bd9dff")
 const PREVIEW_TRAIL := [Vector2(31,44),Vector2(31,40),Vector2(44,40),Vector2(44,33)]
-const PREVIEW_RIVAL := [Vector2(72,6),Vector2(72,17),Vector2(61,17),Vector2(61,22),Vector2(51,22)]
 
 var stage := Node3D.new()
 var camera := Camera3D.new()
@@ -20,7 +17,6 @@ var glass: StandardMaterial3D
 var floor_mat := ShaderMaterial.new()
 var ownership: ImageTexture
 var rider: MeshInstance3D
-var opponent: MeshInstance3D
 var knot := MultiMeshInstance3D.new()
 var afterglow := MultiMeshInstance3D.new()
 var sparks: Array[MeshInstance3D] = []
@@ -35,7 +31,6 @@ var clock := 0.0
 var model_stamp := -1.0
 var last_rib_phase := -INF
 var map_player := Vector2.ZERO
-var map_rival := Vector2.ZERO
 var map_ripple := Vector2.ZERO
 var map_sparks := PackedVector2Array([Vector2.ZERO,Vector2.ZERO])
 
@@ -70,11 +65,11 @@ func _ready() -> void:
 	board.size = Vector2(Game.W, Game.H)
 	floor_mat.shader = FLOOR
 	floor_mat.set_shader_parameter("field_size", board.size)
+	floor_mat.set_shader_parameter("ripple_radii", Game.RIPPLE_RADII)
 	var plane := _piece(board, floor_mat)
 	plane.position = Vector3(Game.W*.5, 0, Game.H*.5)
 	_fixtures()
-	rider = _piece(MeshPen.new().shuttle(false), solid)
-	opponent = _piece(MeshPen.new().shuttle(true), solid)
+	rider = _piece(MeshPen.new().shuttle(), solid)
 	var crown := MeshPen.new().patrol()
 	for i in 2: sparks.append(_piece(crown, solid))
 	_instances(afterglow, crown, 8)
@@ -220,23 +215,10 @@ func _player_wall(pen: MeshPen, trail: Array, head: Vector2, ink: Color) -> void
 			a=p
 	_filament(pen,a,head,ink,.79)
 
-func _walls(run: Game, standby: bool) -> void:
+func _update_wake(run: Game, standby: bool) -> void:
 	var pen := MeshPen.new()
-	if standby:
-		_player_wall(pen,PREVIEW_TRAIL,map_player,WAKE_INK)
-		if run.is_duel():
-			for i in range(1, PREVIEW_RIVAL.size()):
-				_filament(pen, PREVIEW_RIVAL[i-1],PREVIEW_RIVAL[i],RIVAL_INK,.58)
-	else:
-		_player_wall(pen,run.trail,map_player,PRECISION_INK if run.precision else WAKE_INK)
-		if run is Wake:
-			var duel := run as Wake
-			for s in duel.rival_wake:
-				var a := Vector2(s.a)
-				var b := map_rival if s.b==duel.rival and s.a==duel.previous_rival else Vector2(s.b)
-				var life := float(s.expiry-duel.beat)/Wake.WAKE_TICKS
-				if life<.4: b = a.lerp(b,.57) # gaps, not just desaturation
-				_filament(pen,a,b,RIVAL_INK,.32+life*.38)
+	var trail: Array = PREVIEW_TRAIL if standby else run.trail
+	_player_wall(pen, trail, map_player, PRECISION_INK if run.precision else WAKE_INK)
 	ribbons.mesh = pen.finish() if not pen.points.is_empty() else null
 
 func _link(slot: int, a: Vector3, b: Vector3, radius: float, ink: Color) -> void:
@@ -276,7 +258,7 @@ func follow(run: Game, delta: float, reduced: bool, pixels: Vector2) -> void:
 	facing = Vector2.UP if standby else Vector2(run.heading)
 	# Suppress any fly-through on replay, life loss or changing ruleset/lens.
 	var snap := reset or reduced or subject.distance_squared_to(map_player)>25.
-	subject = map_player if snap or run.is_duel() else subject.lerp(map_player,1.-exp(-34.*delta))
+	subject = map_player if snap or run.is_auto_drive() else subject.lerp(map_player,1.-exp(-34.*delta))
 	map_ripple = Vector2(36,15)+Vector2(sin(clock*.47)*1.4,cos(clock*.36)*.7) if standby else run.ripple_position()
 	var orient := atan2(-facing.x,-facing.y)
 	target_yaw = orient if snap else lerp_angle(target_yaw,orient,1.-exp(-24.*delta))
@@ -287,13 +269,6 @@ func follow(run: Game, delta: float, reduced: bool, pixels: Vector2) -> void:
 	var forward := Vector3(-sin(aim_yaw),0,-cos(aim_yaw))
 	camera.position = rider.position - forward*5.7 + Vector3.UP*2.9
 	camera.look_at(rider.position+forward*4.4+Vector3.UP*.37,Vector3.UP)
-	if run is Wake:
-		var duel := run as Wake
-		opponent.visible=true
-		map_rival=PREVIEW_RIVAL.back() if standby else duel.visual_position(duel.previous_rival,duel.rival)
-		opponent.position=world(map_rival)
-		opponent.rotation.y=PI*.5 if standby else atan2(-duel.rival_heading.x,-duel.rival_heading.y)
-	else: opponent.visible=false
 	for i in 2:
 		var d := (Game.W*.85 if i==0 else Game.W+Game.H+14.) if standby else run.spark_distance(i==0)
 		if standby: d += clock*(3. if i==0 else -3.)
@@ -304,21 +279,20 @@ func follow(run: Game, delta: float, reduced: bool, pixels: Vector2) -> void:
 			var breadcrumb := run.rim_point(d - (j+1)*.58 * (1 if i==0 else -1))
 			var frame := Basis.IDENTITY.scaled(Vector3.ONE * (.34-j*.065))
 			afterglow.multimesh.set_instance_transform(i*4+j, Transform3D(frame,world(breadcrumb,.08)))
-	knot.position=world(map_ripple,1.55*run.ripple_scale)
-	knot.scale=Vector3.ONE*run.ripple_scale
+	knot.position=world(map_ripple,1.55)
 	knot.rotation.y=.22*sin(clock*.68)
 	var phase := 0.7 if reduced else floorf(clock*20.)/20.
 	if phase!=last_rib_phase:
 		_flex_ripple(phase)
 		last_rib_phase=phase
-	# Bounded upload cadence, independent of simulation ticks. Standby and
-	# frozen states need no per-frame trail mesh rebuild.
-	var stamp := -2.0 if standby else floorf(run.elapsed*40.)
+	# Only the player lays filament. Drop the wall when the cut ends; riding
+	# a rail needs no mesh uploads. -1 is reserved for cache invalidation.
+	var stamp := -2.0 if standby else -3.0
+	if not standby and not run.trail.is_empty(): stamp = floorf(run.elapsed * 40.0)
 	if stamp!=model_stamp or reset:
-		_walls(run,standby)
+		_update_wake(run,standby)
 		model_stamp=stamp
 	floor_mat.set_shader_parameter("shuttle_at",subject)
 	floor_mat.set_shader_parameter("ripple_at",map_ripple)
-	floor_mat.set_shader_parameter("ripple_radii", Game.RIPPLE_RADII * run.ripple_scale)
 	floor_mat.set_shader_parameter("spark_a", map_sparks[0])
 	floor_mat.set_shader_parameter("spark_b", map_sparks[1])
