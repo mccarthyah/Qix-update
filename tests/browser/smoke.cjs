@@ -38,7 +38,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function main() {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}${mount}`;
-  let browser;
+  let browser, observedPage;
   try {
     browser = await chromium.launch({
       headless: true,
@@ -53,6 +53,7 @@ async function main() {
     });
     const errors = [];
     const observe = (page) => {
+      observedPage = page;
       page.on("pageerror", (e) => errors.push(e.message));
       page.on("console", (m) => {
         if (m.type() === "error") errors.push(m.text());
@@ -380,6 +381,30 @@ async function main() {
     console.log(
       "Touch: one-finger duel steering and two-finger Free Trace capture passed. Real single-thread Godot web export OK.",
     );
+  } catch (error) {
+    // Keep a useful failure in the Actions check itself without retaining any
+    // exported game, screenshot or trace artifact.
+    if (process.env.GITHUB_ACTIONS) {
+      const hud = await observedPage
+        ?.evaluate(() => ({
+          mode: document.body.dataset.mode,
+          state: document.querySelector("#status")?.innerText,
+          score: document.querySelector("#score")?.innerText,
+          clock: document.querySelector("#timer")?.innerText,
+          message: document.querySelector("#message-copy")?.innerText,
+          dialog: document.querySelector("dialog[open] h2")?.innerText,
+        }))
+        .catch(() => null);
+      const detail = `${error.stack || error}\nHUD: ${JSON.stringify(hud)}`;
+      console.error(
+        "::error title=Exported game playtest::" +
+          detail
+            .replaceAll("%", "%25")
+            .replaceAll("\r", "%0D")
+            .replaceAll("\n", "%0A"),
+      );
+    }
+    throw error;
   } finally {
     if (browser) await browser.close();
     server.close();
