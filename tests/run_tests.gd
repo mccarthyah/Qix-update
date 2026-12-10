@@ -14,7 +14,7 @@ func fresh() -> Run:
 	var run := Run.new()
 	run.rng.seed = 1981
 	run.primary()
-	run.qix = Vector2(19.5, 9.5)
+	run.ripple = Vector2(19.5, 9.5)
 	return run
 
 func walk(run: Run, dir: Vector2i, n: int, draw: bool = true, slow: bool = false) -> void:
@@ -66,10 +66,10 @@ func _initialize() -> void:
 	check(run.score == 128 and run.cells.count(2) == 0, "mixed speed trails cannot earn precision bonus")
 
 	run = fresh()
-	run.qix = Vector2(10, 22)
+	run.ripple = Vector2(10, 22)
 	walk(run, Vector2i.LEFT, 24, false)
 	walk(run, Vector2i.UP, Run.H)
-	check(run.claimed == 72 * Run.H, "can claim the larger side when the Qix is on the smaller side")
+	check(run.claimed == 72 * Run.H, "can claim the larger side when the ripple is on the smaller side")
 	check(run.coverage() == 75 and run.state == "sector_clear", "exactly 75 percent clears a sector")
 	check(run.score == 72 * Run.H + 500, "sector bonus is awarded once")
 	var previous_score := run.score
@@ -87,29 +87,31 @@ func _initialize() -> void:
 	check(run.player == spawn and run.claimed == 0 and run.trail.is_empty(), "failed cuts return to the anchor without capturing")
 	run.primary()
 	walk(run, Vector2i.UP, 14)
-	run.qix = Vector2(spawn.x, spawn.y - 3)
+	run.ripple = Vector2(spawn.x, spawn.y - 3)
 	run.tick(.016, Vector2i.ZERO, false, false)
-	check(run.state == "life_lost" and run.lives == 1, "Qix crossing the middle of a trail costs a life")
+	check(run.state == "life_lost" and run.lives == 1, "Ripple crossing the middle of a trail costs a life")
 	run.primary()
 	run.invincible = 0.0
-	run.sparx_a = Run.W + Run.H + (Run.W - spawn.x)
+	run.sparks_a = Run.W + Run.H + (Run.W - spawn.x)
 	run.elapsed = 5.0
 	var endings: Array = []
 	run.finished.connect(func(p,l,s): endings.append([p,l,s]))
 	run.tick(.016, Vector2i.ZERO, false, false)
-	check(run.state == "game_over" and run.lives == 0, "Sparx contact on the rim can end the run")
+	check(run.state == "game_over" and run.lives == 0, "Spark contact on the rim can end the run")
 	check(endings.size() == 1, "game over banks a run")
 	run.primary()
 	check(endings.size() == 1 and run.lives == 3 and run.level == 1 and run.score == 0, "replay does not bank a duplicate")
 
 	run = fresh()
 	run.toggle_pause()
-	var qix_before := run.qix
+	var ripple_before := run.ripple
 	run.tick(1.0, Vector2i.UP, true, false)
-	check(run.state == "paused" and run.elapsed == 0 and run.qix == qix_before and run.player == spawn, "pause freezes the entire simulation")
+	check(run.state == "paused" and run.elapsed == 0 and run.ripple == ripple_before and run.player == spawn, "pause freezes the entire simulation")
 	run.primary()
 	run.tick(.1, Vector2i.UP, true, false)
-	check(run.state == "playing" and run.elapsed > 0 and run.qix != qix_before, "resume restores the simulation")
+	check(run.state == "playing" and run.elapsed > 0 and run.ripple != ripple_before, "resume restores the simulation")
 	check(run.rim_point(0) == Vector2.ZERO and run.rim_point(Run.PERIMETER) == Vector2.ZERO, "boundary patrol wraps continuously")
-	print("%d simulation checks, %d failures." % [checks, failures])
+	preload("res://tests/wake_suite.gd").new(check).run_all()
+	preload("res://tests/profile_suite.gd").new().run_all(check)
+	print("%d checks, %d failures." % [checks, failures])
 	quit(1 if failures else 0)

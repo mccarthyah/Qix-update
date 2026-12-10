@@ -52,8 +52,8 @@ jobs:
       - name: Start the exported executable headlessly
         shell: pwsh
         run: |
-          $log = Join-Path $env:RUNNER_TEMP 'qix-smoke.log'
-          $p = Start-Process -FilePath '.\build\windows\Qix-Neon-Edition.exe' -ArgumentList "--headless --quit-after 5 --log-file `"$log`"" -Wait -PassThru
+          $log = Join-Path $env:RUNNER_TEMP 'wakewright-smoke.log'
+          $p = Start-Process -FilePath '.\build\windows\Wakewright.exe' -ArgumentList "--headless --quit-after 5 --log-file `"$log`"" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Godot exited with $($p.ExitCode)" }
           $output = Get-Content $log -Raw
           Write-Output $output

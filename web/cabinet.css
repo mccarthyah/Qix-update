@@ -218,7 +218,6 @@ button:active:not(:disabled) {
 .controls-title,
 footer,
 .poster-sector,
-.poster-tracer,
 .section-label {
   font-family: var(--mono);
   font-weight: 500;
@@ -268,17 +267,17 @@ footer,
   line-height: 0;
 }
 .title-row h1 img {
-  width: 153px;
-  height: 56px;
+  width: clamp(275px, 27vw, 380px);
+  height: auto;
   display: block;
 }
 .edition {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: #cab4ff;
-  border: 1px solid #5c477b;
-  background: #261e37;
+  color: #efc09d;
+  border: 1px solid #655044;
+  background: #2c2424;
   padding: 4px 9px 5px;
   border-radius: 4px;
   font-size: 10px;
@@ -467,52 +466,13 @@ footer,
   height: 100%;
   inset: 0;
 }
-.ribbon-img {
-  position: absolute;
-  left: 34.2%;
-  top: 19.1%;
-  width: 35.6%;
-  height: 55.63%;
-  transform: rotate(-9deg);
-  animation: drift 8s ease-in-out infinite alternate;
-}
-.poster-sector,
-.poster-tracer {
+.poster-sector {
   position: absolute;
   font-size: clamp(7px, 0.68vw, 10px);
   letter-spacing: 0.6px;
-}
-.poster-sector {
   left: 4%;
   top: 7%;
   color: #788399;
-}
-.poster-tracer {
-  left: 18.9%;
-  top: 57.5%;
-  color: var(--mint);
-  background: #143436;
-  border: 1px solid #347266;
-  padding: 1px 4px;
-}
-.poster-tracer:after {
-  content: "";
-  position: absolute;
-  left: 100%;
-  top: 100%;
-  width: 8px;
-  height: 1px;
-  transform-origin: 0;
-  transform: rotate(45deg);
-  background: #4f9a8c;
-}
-@keyframes drift {
-  from {
-    transform: translate(-3px, 0) rotate(-10deg);
-  }
-  to {
-    transform: translate(4px, -4px) rotate(-6deg);
-  }
 }
 .game-deck {
   display: flex;
@@ -804,7 +764,7 @@ kbd {
   display: grid;
   place-items: center;
 }
-.legend-icon .icon {
+.legend-icon img {
   width: 16px;
   height: 16px;
 }
@@ -813,17 +773,12 @@ kbd {
   color: #63e8cf;
   border-color: #294748;
 }
-.legend-icon.qix {
+.legend-icon.ripple {
   background: #312235;
   color: #f88fce;
   border-color: #4b314b;
 }
-.legend-icon.qix .icon {
-  width: 19px;
-  height: 19px;
-  stroke-width: 1.25;
-}
-.legend-icon.sparx {
+.legend-icon.spark {
   background: #322b25;
   color: #f6be6c;
   border-color: #493e31;
@@ -1369,8 +1324,8 @@ dialog::backdrop {
     font-size: 13px;
   }
   .title-row h1 img {
-    width: 135px;
-    height: 50px;
+    width: 278px;
+    height: auto;
   }
   .best .micro-label {
     font-size: 8px;
@@ -1433,8 +1388,8 @@ dialog::backdrop {
     margin: 8px 0;
   }
   .title-row h1 img {
-    width: 119px;
-    height: 44px;
+    width: clamp(196px, 54vw, 270px);
+    height: auto;
   }
   .edition {
     font-size: 8px;
@@ -1531,7 +1486,7 @@ dialog::backdrop {
     width: 23px;
     height: 23px;
   }
-  .legend-icon .icon {
+  .legend-icon img {
     width: 14px;
     height: 14px;
   }
@@ -1597,8 +1552,7 @@ dialog::backdrop {
   .message-card .primary {
     min-height: 29px;
   }
-  .poster-sector,
-  .poster-tracer {
+  .poster-sector {
     font-size: 6px;
   }
 }
@@ -1774,8 +1728,8 @@ footer a:hover {
     margin: 7px 0 5px;
   }
   .title-row h1 img {
-    width: 135px;
-    height: 50px;
+    width: 278px;
+    height: auto;
   }
   .cabinet-header {
     height: 41px;
@@ -1810,4 +1764,181 @@ footer a:hover {
   .touch-device .touch-controls button {
     min-height: 40px;
   }
+}
+/* Instruments for the electric loom and its stop-and-draw comparison mode. */
+.mode-picker {
+  margin: 0 13px 0 auto;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid #353742;
+  border-radius: 5px;
+  background: #10141c;
+}
+.mode-picker button {
+  min-height: 26px;
+  padding: 3px 12px;
+  color: #aaaec0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.mode-picker button:hover {
+  color: #e4fff5;
+  background: #202b30;
+}
+.mode-picker button[aria-pressed="true"] {
+  border-color: #34544e;
+  color: #9df3d7;
+  background: #203331;
+}
+body[data-mode="wake"] .trace-only,
+body[data-mode="trace"] .wake-only {
+  display: none !important;
+}
+.auto-drive {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+.auto-drive b,
+.drive-indicator {
+  font: 500 10px var(--mono);
+  letter-spacing: 1.1px;
+  color: #9ce0c8;
+}
+.drive-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 20px;
+  text-transform: uppercase;
+}
+.drive-indicator i {
+  width: 13px;
+  height: 7px;
+  background: repeating-linear-gradient(
+    105deg,
+    #77c9ae 0 2px,
+    transparent 2px 4px
+  );
+  transform: skew(-10deg);
+}
+.legend-icon.rival {
+  color: #f4a46e;
+  background: #372b28;
+  border-color: #564034;
+}
+.legend-icon.filament {
+  color: #c6a7e7;
+  background: #30283a;
+  border-color: #45384e;
+}
+.cabinet:fullscreen .full-stats,
+.cabinet.expanded .full-stats {
+  margin-left: 0;
+}
+.status-chip[data-state="victory"] {
+  border-color: #7b6c45;
+  color: #f8df97;
+  background: #302e23;
+}
+@media (max-width: 870px) {
+  .mode-picker button {
+    padding-inline: 7px;
+    font-size: 10px;
+  }
+  .mode-picker {
+    margin-right: 8px;
+  }
+  .cabinet-header {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 700px) {
+  .intro {
+    position: relative;
+  }
+  .best {
+    position: absolute;
+    right: 0;
+    top: 12px;
+    margin: 0;
+    padding: 5px 0;
+  }
+  .best-icon {
+    display: none;
+  }
+  .best > span:last-child {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .best strong {
+    font-size: 12px;
+  }
+  .title-row {
+    margin: 13px 0 9px;
+    flex-wrap: wrap;
+  }
+  .field-number {
+    display: none;
+  }
+  .mode-picker button {
+    padding-inline: 6px;
+    min-height: 25px;
+  }
+  .mode-picker {
+    margin-right: 6px;
+  }
+  .cabinet:fullscreen .mode-picker,
+  .cabinet.expanded .mode-picker {
+    display: none;
+  }
+  .cabinet:fullscreen .full-stats,
+  .cabinet.expanded .full-stats {
+    margin-left: auto;
+  }
+  .cabinet-header .panel-title {
+    gap: 5px;
+  }
+  .cabinet-header .panel-title .icon {
+    width: 13px;
+    height: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .status-chip {
+    letter-spacing: 0.5px;
+    padding: 5px;
+  }
+  .cabinet-header .panel-title .icon {
+    display: none;
+  }
+  .cabinet-header .panel-title h2 {
+    font-size: 12px;
+  }
+  .mode-picker button {
+    font-size: 9px;
+    padding-inline: 4px;
+  }
+  .edition {
+    font-size: 7px;
+  }
+}
+.status-chip[data-live="true"] {
+  color: #c3ffe3;
+  border-color: #478574;
+  background: #1a3732;
+}
+body[data-mode="wake"] .legend-icon.territory {
+  background: #183436;
+  border-color: #305852;
 }

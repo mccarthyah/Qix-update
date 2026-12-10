@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cftusj7oftfp5"
-path="res://.godot/imported/key-qix.svg-cfb2067cdc6007622cb67e4295a2fb74.ctex"
+uid="uid://b828miej4sdbj"
+path="res://.godot/imported/shuttle.svg-2d7b4381f3ba9b789a50c68024ea031d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/key-qix.svg"
-dest_files=["res://.godot/imported/key-qix.svg-cfb2067cdc6007622cb67e4295a2fb74.ctex"]
+source_file="res://assets/art/shuttle.svg"
+dest_files=["res://.godot/imported/shuttle.svg-2d7b4381f3ba9b789a50c68024ea031d.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

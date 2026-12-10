@@ -16,6 +16,7 @@
   const icon = (name) =>
     `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const labels = {
+    victory: ["LOOM SECURED", "New duel", "to replay"],
     ready: ["STANDBY", "Start game", "to start"],
     playing: ["IN PLAY", "Pause game", "to pause"],
     paused: ["PAUSED", "Resume game", "to resume"],
@@ -24,6 +25,8 @@
     game_over: ["GAME OVER", "Play again", "to restart"],
   };
   let model = {
+    mode: "wake",
+    banks: 0,
     state: "ready",
     score: 0,
     best: 0,
@@ -55,13 +58,70 @@
     ArrowRight: "right",
   };
 
+  const modeNames = { wake: "Wake Duel", trace: "Free Trace" };
+  const keysByMode = {
+    wake: [
+      ["shuttle", "Shuttle", "Your rider", "player"],
+      ["rival", "Rival", "Opposing rider", "rival"],
+      ["wake", "Wake", "Live hazard", "filament"],
+      ["weave", "Weave", "Banked ground", "territory"],
+    ],
+    trace: [
+      ["player", "Tracer", "Your cursor", "player"],
+      ["ripple", "Ripple", "Roaming threat", "ripple"],
+      ["spark", "Spark", "Boundary patrol", "spark"],
+      ["territory", "Territory", "Captured area", "territory"],
+    ],
+  };
+  let drawnMode = null,
+    switchTo = null;
+  const terminal = (state) => ["ready", "game_over", "victory"].includes(state);
+  function renderMode(mode) {
+    drawnMode = mode;
+    const duel = mode === "wake";
+    document.body.dataset.mode = mode;
+    document.querySelectorAll("[data-mode-choice]").forEach((button) => {
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.modeChoice === mode),
+      );
+    });
+    $("game-subtitle").textContent = duel
+      ? "Ride the rail. Weave a wake. Bring it home."
+      : "Draw at your own pace. Bring the line back to safety.";
+    $("metric-label").textContent = duel ? "BANKS" : "LEVEL";
+    $("arena-title").textContent = duel ? "Loom arena" : "Trace field";
+    $("goal-hint").innerHTML = duel
+      ? "Bank <b>75%</b> to win the duel."
+      : "Capture <b>75%</b> to advance.";
+    $("move-description").textContent = duel ? "Steer" : "Move";
+    canvas.setAttribute(
+      "aria-label",
+      duel
+        ? "Wake Duel arena. Tap WASD or arrows to steer the moving shuttle. Return to a rail to bank. Press P to pause."
+        : "Free Trace arena. Move with WASD or arrows. Hold Space to draw. Press P to pause.",
+    );
+    [...$("field-key").children].forEach((row, i) => {
+      const [symbol, name, caption, cls] = keysByMode[mode][i];
+      const wrap = row.querySelector(".legend-icon");
+      wrap.className = `legend-icon ${cls}`;
+      wrap.firstElementChild.src = `art/key-${symbol}.svg`;
+      row.querySelector("dt").lastElementChild.textContent = name;
+      row.querySelector("dd").textContent = caption;
+    });
+  }
+
   function render(next) {
     const before = model;
     model = next;
-    const [stateLabel, action, hint] = labels[model.state];
+    if (drawnMode !== model.mode) renderMode(model.mode);
+    const duel = model.mode === "wake";
+    const [stateLabel, defaultAction, hint] = labels[model.state];
+    const action =
+      duel && model.state === "ready" ? "Launch duel" : defaultAction;
     $("score").textContent = pad(model.score, 6);
     $("best").textContent = pad(model.best, 6);
-    $("level").textContent = pad(model.level);
+    $("level").textContent = pad(duel ? model.banks : model.level);
     document.querySelector(".field-number").textContent =
       `/ ${pad(model.level)}`;
     $("timer").textContent = time(model.elapsed);
@@ -78,30 +138,49 @@
       heart.classList.toggle("empty", i >= model.lives),
     );
     $("status").dataset.state = model.state;
+    const driving = duel && model.state === "playing";
     $("status").lastElementChild.textContent = stateLabel;
+    filament(model.edges || 0);
+    $("touch-hint").textContent = driving
+      ? model.edges > 0
+        ? "Steer back to a rail"
+        : "Turn inward to start a cut"
+      : "Tap a direction to steer";
     $("primary-label").textContent = action;
     $("primary-use").setAttribute(
       "href",
       model.state === "playing" ? "#i-pause" : "#i-play",
     );
     $("enter-hint").textContent =
-      model.state === "playing" ? "hold to draw" : hint;
-    $("hint-key").textContent = model.state === "playing" ? "Space" : "Enter";
+      model.state === "playing"
+        ? duel
+          ? model.edges > 0
+            ? "steer back to a rail"
+            : "turn inward to cut"
+          : "hold to draw"
+        : hint;
+    $("hint-key").textContent =
+      model.state === "playing" ? (duel ? "WASD" : "Space") : "Enter";
     $("hint-icon").style.display = model.state === "playing" ? "none" : "";
-    $("restart").hidden = ["ready", "game_over"].includes(model.state);
+    $("restart").hidden = terminal(model.state);
     $("sound-label").textContent = model.muted ? "Sound off" : "Sound on";
     $("sound-use").setAttribute("href", model.muted ? "#i-off" : "#i-on");
     $("sound").setAttribute("aria-pressed", String(!model.muted));
     $("field-message").hidden = ["ready", "playing"].includes(model.state);
     if (!$("field-message").hidden) {
       const msg = {
+        victory: [
+          "DUEL COMPLETE",
+          "Loom secured",
+          `${model.coverage}% banked in ${model.banks} cuts. +500 finish bonus.`,
+        ],
         paused: [
           "SYSTEM IDLE",
           "Game paused",
           "Your field is safe. Resume when you’re ready.",
         ],
         life_lost: [
-          "TRACER INTERRUPTED",
+          duel ? "SHUTTLE INTERRUPTED" : "TRACER INTERRUPTED",
           "Signal lost",
           `${model.reason} ${model.lives} ${model.lives === 1 ? "life" : "lives"} left.`,
         ],
@@ -113,7 +192,7 @@
         game_over: [
           "END OF RUN",
           "Game over",
-          `${pad(model.score, 6)} points · Sector ${pad(model.level)} · ${time(model.elapsed)}`,
+          `${pad(model.score, 6)} points · ${duel ? `${model.banks} banks` : `Sector ${pad(model.level)}`} · ${time(model.elapsed)}`,
         ],
       }[model.state];
       $("message-kicker").textContent = msg[0];
@@ -136,8 +215,22 @@
       fillDialog("records");
   }
 
+  function filament(edges) {
+    const chip = $("status");
+    chip.dataset.edges = String(edges);
+    chip.dataset.live = String(model.state === "playing" && edges > 0);
+    if (model.state !== "playing") return;
+    const duel = model.mode === "wake";
+    chip.lastElementChild.textContent = edges
+      ? `${duel ? "WAKE" : "LINE"} ${pad(edges)}`
+      : duel
+        ? "ON RAIL"
+        : "IN PLAY";
+  }
+
   // This object is the small, explicit JavaScriptBridge contract used by main.gd.
   window.VectorCabinet = {
+    filament,
     reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
     attach(callback) {
       send = callback;
@@ -146,6 +239,9 @@
       render(JSON.parse(json));
       if (!connected) {
         connected = true;
+        document
+          .querySelectorAll("[data-mode-choice]")
+          .forEach((button) => (button.disabled = false));
         $("primary").disabled = false;
         // Keep the poster until the renderer has presented its first frame.
         requestAnimationFrame(() =>
@@ -295,33 +391,40 @@
   });
 
   const dialogCopy = {
-    guide: `<h2 id="dialog-title">How to play</h2><p class="dialog-intro">Claim at least 75% of the field to clear a sector.</p>
+    trace: `<h2 id="dialog-title">How to play</h2><p class="dialog-intro">Claim at least 75% of the field to clear a sector.</p>
       <ol class="guide-steps"><li><span class="step-number">01</span><div><strong>Move your tracer</strong><p>Use the arrow keys or WASD to travel along the rim and your captured territory. On touchscreens, use the direction pad.</p></div></li>
-      <li><span class="step-number">02</span><div><strong>Close a loop</strong><p>Hold Space or the Draw button as you leave the rim. Steer back to safety to claim the area that doesn’t contain the Qix.</p></div></li>
-      <li><span class="step-number">03</span><div><strong>Protect your trail</strong><p>The Qix can cut any exposed line. Don’t cross your own trail, and watch for amber Sparx patrolling the rim. You have three lives.</p></div></li></ol>
+      <li><span class="step-number">02</span><div><strong>Close a loop</strong><p>Hold Space or the Draw button as you leave the rim. Steer back to safety to claim the area that doesn’t contain the ripple.</p></div></li>
+      <li><span class="step-number">03</span><div><strong>Protect your trail</strong><p>The ripple can cut any exposed line. Don’t cross your own trail, and watch for amber sparks patrolling the rim. You have three lives.</p></div></li></ol>
       <div class="dialog-note"><b>Precision draw:</b> hold Shift + Space (or 2× draw on touch) for the entire line. Move slower and earn double points.</div>
       <div class="dialog-actions"><button class="primary" data-close>Got it ${icon("chev")}</button></div>`,
-    restart: `<h2 id="dialog-title">Restart this run?</h2><p class="dialog-body">Your current score will be recorded. A new run starts at level 01 with three lives and a fresh field.</p><div class="dialog-actions"><button class="secondary" data-close>Keep playing</button><button class="primary" data-action="restart">Restart run</button></div>`,
+    wake: `<h2 id="dialog-title">How to play</h2><p class="dialog-intro">Wake Duel · one shuttle, one rival, one field. Bank 75% to win.</p>
+      <ol class="guide-steps"><li><span class="step-number">01</span><div><strong>Steer, don’t stop</strong><p>Your shuttle moves on its own and follows the rail around corners. Tap an arrow, WASD, or the touch pad to choose a direction at the next junction. No U-turns.</p></div></li>
+      <li><span class="step-number">02</span><div><strong>Turn your wake into a rail</strong><p>Steer into open space. Return to a different point on a safe rail to bank the area without the rival. The new border is yours to ride.</p></div></li>
+      <li><span class="step-number">03</span><div><strong>Read the rival</strong><p>Hit either live wake or collide head-on and you lose a life. A rival that hits your wake stalls instead. Its fading, broken wake stays solid until it disappears; it never captures land.</p></div></li></ol>
+      <div class="dialog-note"><b>First cut:</b> from the bottom rail, tap ↑, wait a moment, tap ←, then ↓. Your shuttle keeps going between taps. No draw button needed.</div>
+      <div class="dialog-actions"><button class="primary" data-close>Got it ${icon("chev")}</button></div>`,
+    restart: `<h2 id="dialog-title">Restart this run?</h2><p class="dialog-body">Your current score will be recorded. A new run starts with three lives and a fresh field.</p><div class="dialog-actions"><button class="secondary" data-close>Keep playing</button><button class="primary" data-action="restart">Restart run</button></div>`,
   };
   function fillDialog(kind) {
     const content = $("dialog-content");
     if (kind !== "records") {
-      content.innerHTML = dialogCopy[kind];
+      if (kind === "switch")
+        content.innerHTML = `<h2 id="dialog-title">Change to ${modeNames[switchTo]}?</h2><p class="dialog-body">Your current run ends here. Any earned score stays in the ${modeNames[model.mode]} records. The other mode will open in standby.</p><div class="dialog-actions"><button class="secondary" data-close>Keep playing</button><button class="primary" data-action="switch">Change mode</button></div>`;
+      else content.innerHTML = dialogCopy[kind === "guide" ? model.mode : kind];
       return;
     }
-    content.innerHTML = `<h2 id="dialog-title">Local records</h2><p class="dialog-intro">Your five highest-scoring runs on this device.</p><div class="dialog-stat"><span class="micro-label">PERSONAL BEST</span><b>${pad(Number(model.best), 6)}</b></div>`;
+    content.innerHTML = `<h2 id="dialog-title">Local records</h2><p class="dialog-intro">${modeNames[model.mode]} · your five best runs on this device.</p><div class="dialog-stat"><span class="micro-label">PERSONAL BEST</span><b>${pad(Number(model.best), 6)}</b></div>`;
     if (model.records.length) {
       const table = document.createElement("table");
       table.className = "records-table";
-      table.innerHTML =
-        "<thead><tr><th>Rank</th><th>Score</th><th>Sector</th><th>Time</th></tr></thead>";
+      table.innerHTML = `<thead><tr><th>Rank</th><th>Score</th><th>${model.mode === "wake" ? "Banks" : "Sector"}</th><th>Time</th></tr></thead>`;
       const body = table.createTBody();
       model.records.forEach((record, index) => {
         const row = body.insertRow();
         [
           pad(index + 1),
           pad(record.score, 6),
-          pad(record.level),
+          pad(model.mode === "wake" ? record.banks : record.level),
           time(record.seconds),
         ].forEach((val) => {
           row.insertCell().textContent = val;
@@ -334,7 +437,7 @@
         `<div class="empty-records">${icon("trophy")}<strong>No runs recorded yet</strong><p>Finish a run to put your score on the board.</p></div>`,
       );
     }
-    const ready = model.state === "ready" || model.state === "game_over";
+    const ready = terminal(model.state);
     content.insertAdjacentHTML(
       "beforeend",
       `<div class="dialog-actions"><button class="${ready ? "secondary" : "primary"}" data-close>Back to cabinet</button>${ready ? '<button class="primary" data-action="start">Start game</button>' : ""}</div>`,
@@ -342,8 +445,7 @@
   }
   function openDialog(kind) {
     if (dialog.open) return;
-    if (kind === "restart" && ["ready", "game_over"].includes(model.state))
-      return;
+    if (kind === "restart" && terminal(model.state)) return;
     startQueued = false;
     resumeOnClose = model.state === "playing";
     clearInput();
@@ -361,6 +463,20 @@
         b.classList.toggle("selected", b.dataset.dialog === kind),
       );
   }
+  document.querySelectorAll("[data-mode-choice]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const target = button.dataset.modeChoice;
+      if (!connected || target === model.mode) return;
+      if (terminal(model.state)) {
+        clearInput();
+        send(`mode_${target}`);
+        canvas.focus({ preventScroll: true });
+      } else {
+        switchTo = target;
+        openDialog("switch");
+      }
+    }),
+  );
   document
     .querySelectorAll("[data-dialog]")
     .forEach((b) =>
@@ -389,7 +505,10 @@
     document
       .querySelectorAll(".nav-item")
       .forEach((b) => b.classList.toggle("selected", b.id === "nav-game"));
-    if (pendingDialogAction === "restart") send?.("restart");
+    if (pendingDialogAction === "switch" && switchTo) {
+      send?.(`mode_${switchTo}`);
+      canvas.focus({ preventScroll: true });
+    } else if (pendingDialogAction === "restart") send?.("restart");
     else if (pendingDialogAction === "start") primary();
     else if (resumeOnClose && model.state === "paused" && !document.hidden)
       send?.("pause");
@@ -397,6 +516,7 @@
     pendingDialogAction = "";
     resumeOnClose = false;
     dialogKind = "";
+    switchTo = null;
   });
 
   function expanded() {
@@ -464,6 +584,8 @@
         e.stopImmediatePropagation();
         if (!pressed.has(e.code)) {
           pressed.set(e.code, e.code);
+          if (dirs[e.code] && model.mode === "wake")
+            send?.("turn", dirs[e.code]);
           publishInput();
         }
         return;
@@ -506,6 +628,8 @@
       btn.setPointerCapture(e.pointerId);
       pressed.set(`touch-${e.pointerId}`, btn.dataset.key);
       btn.classList.add("held");
+      if (dirs[btn.dataset.key] && model.mode === "wake")
+        send?.("turn", dirs[btn.dataset.key]);
       publishInput();
     });
     const release = (e) => {
