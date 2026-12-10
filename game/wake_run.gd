@@ -1,4 +1,4 @@
-extends "res://game/lattice_run.gd"
+extends "res://game/patrolled_run.gd"
 ## Wake Duel. Two simultaneous grid proposals per beat. Temporary strands never
 ## enter the ownership wall array, even when a strand spans the whole field.
 const RATE := 14.0
@@ -15,7 +15,10 @@ class Strand:
 		b = end
 		expiry = until
 
-var heading := Vector2i.RIGHT
+var hazard_motion := RandomNumberGenerator.new()
+var previous_ripple := ripple
+var previous_a := sparks_a
+var previous_b := sparks_b
 var queued := Vector2i.ZERO
 var rival := Vector2i(62, 13)
 var rival_heading := Vector2i.RIGHT
@@ -38,6 +41,10 @@ func _reset_actors() -> void:
 	rival_wake.clear()
 	previous_player = player
 	previous_rival = rival
+	# Keep opponent decisions independent of the ripple's random turns.
+	hazard_motion.seed = rng.seed ^ 0x59A31
+	reset_hazards(Vector2(W * .31, H * .39), hazard_motion)
+	_snap_hazards()
 	beat = 0
 	stalled_until = 0
 	replan_at = 0
@@ -49,13 +56,20 @@ func queue_turn(direction: Vector2i) -> void:
 func clear_steering() -> void:
 	queued = Vector2i.ZERO
 
+func _snap_hazards() -> void:
+	previous_ripple = ripple
+	previous_a = sparks_a
+	previous_b = sparks_b
+
 func toggle_pause() -> void:
 	clear_steering()
+	_snap_hazards()
 	previous_player = player
 	previous_rival = rival
 	super()
 
 func _on_respawn() -> void:
+	_snap_hazards()
 	previous_rival = rival
 	previous_player = player
 	queued = Vector2i.ZERO
@@ -70,7 +84,6 @@ func tick(delta: float, _direction: Vector2i, _draw: bool, _slow: bool) -> void:
 	elapsed += delta
 	sector_time += delta
 	gain_glow = maxf(0, gain_glow - delta)
-	invincible = maxf(0, invincible - delta)
 	step_clock += delta
 	while step_clock + 0.000001 >= STEP and state == "playing":
 		step_clock = maxf(0, step_clock - STEP)
@@ -79,6 +92,9 @@ func tick(delta: float, _direction: Vector2i, _draw: bool, _slow: bool) -> void:
 func advance_beat() -> void:
 	if state != "playing": return
 	beat += 1
+	_snap_hazards()
+	advance_hazards(STEP, hazard_motion)
+	invincible = maxf(0, invincible - STEP)
 	while not rival_wake.is_empty() and rival_wake.front().expiry <= beat:
 		rival_wake.pop_front()
 	var next_heading := _player_direction()
@@ -157,6 +173,8 @@ func resolve_moves(p_dir: Vector2i, r_dir: Vector2i) -> void:
 	if p_dir == Vector2i.ZERO or not _inside(p1): reason = "There was no rail ahead."
 	elif trail_vertices.has(p1): reason = "You crossed your own live filament."
 	elif wake_at(p1) or p1 == rival: reason = "Your shuttle struck the rival’s wake."
+	elif spark_hits(player) or spark_hits(p1): reason = "A spark intercepted you on the rim."
+	elif lays and (_ripple_hits(player, p1) or ripple_cuts_trail()): reason = "The ripple cut your live wake."
 	var rival_hit := r_dir != Vector2i.ZERO and (safe_vertex(r1) or wake_at(r1) or trail_vertices.has(r1) or (lays and r1 == player))
 	if p1 == r1 or (p1 == rival and r1 == player):
 		reason = "The two shuttles collided."
@@ -197,10 +215,47 @@ func resolve_moves(p_dir: Vector2i, r_dir: Vector2i) -> void:
 	elif trail.size() % 12 == 0: sound.emit("pluck")
 
 func _after_bank() -> void:
+	_refit_ripple()
 	# Strands swallowed by the weave must not make the newly banked rail lethal.
 	for i in range(rival_wake.size() - 1, -1, -1):
 		if safe_vertex(rival_wake[i].a) or safe_vertex(rival_wake[i].b): rival_wake.remove_at(i)
 
+func _refit_ripple() -> void:
+	# Ownership is still seeded ONLY by the rival. When a bank swallows the
+	# roaming hazard, let it resurface in open water, away from the latch.
+	if _ripple_fits(ripple): return
+	for scale_factor: float in [1.0, .5, .2, .1]:
+		ripple_scale = scale_factor
+		var best := INF
+		var pick := ripple
+		for y in H:
+			for x in W:
+				if cells[y * W + x]: continue
+				var p := Vector2(x + .5, y + .5)
+				var cost := p.distance_squared_to(ripple)
+				if p.distance_squared_to(player) < 49: cost += W * W
+				if cost < best and _ripple_fits(p):
+					best = cost
+					pick = p
+		if best != INF:
+			ripple = pick
+			previous_ripple = pick # No sweep across the banked territory.
+			return
+
+func phase() -> float:
+	return clampf(step_clock / STEP, 0, 1) if state == "playing" else 1.0
+
+func ripple_position() -> Vector2:
+	return previous_ripple.lerp(ripple, phase())
+
+func spark_distance(first: bool) -> float:
+	var before := previous_a if first else previous_b
+	var after := sparks_a if first else sparks_b
+	return before + wrapf(after - before, -PERIMETER * .5, PERIMETER * .5) * phase()
+
 func visual_position(previous: Vector2i, current: Vector2i) -> Vector2:
 	if state != "playing": return Vector2(current)
-	return Vector2(previous).lerp(Vector2(current), clampf(step_clock / STEP, 0.0, 1.0))
+	return Vector2(previous).lerp(Vector2(current), phase())
+
+func rider_position() -> Vector2:
+	return visual_position(previous_player, player)

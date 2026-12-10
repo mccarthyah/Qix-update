@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="cabinet.css" />
     <script defer src="cabinet.js"></script>
   </head>
-  <body data-mode="wake">
+  <body data-mode="wake" data-view="overhead">
     <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
       <defs>
         <symbol id="i-game" viewBox="0 0 24 24">
@@ -67,6 +67,10 @@
             fill="currentColor"
             stroke="none"
           />
+        </symbol>
+        <symbol id="i-lens" viewBox="0 0 24 24">
+          <path d="M4 7h4l1.6-2h4.8L16 7h4v12H4Z" />
+          <circle cx="12" cy="12.8" r="3.2" />
         </symbol>
         <symbol id="i-expand" viewBox="0 0 24 24">
           <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" />
@@ -236,6 +240,10 @@
               ><span id="enter-hint">to start</span></span
             >
             <div class="deck-end">
+              <button id="camera" class="camera-switch" aria-pressed="false" title="Switch to chase camera (C)" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#i-lens" /></svg>
+                Chase cam
+              </button>
               <button
                 class="icon-button"
                 id="restart"
@@ -368,6 +376,14 @@
                 </dt>
                 <dd>Banked ground</dd>
               </div>
+              <div>
+                <dt><span class="legend-icon ripple"><img src="art/key-ripple.svg" alt="" /></span><span>Ripple</span></dt>
+                <dd>Cuts live wakes</dd>
+              </div>
+              <div>
+                <dt><span class="legend-icon spark"><img src="art/key-spark.svg" alt="" /></span><span>Sparks</span></dt>
+                <dd>Patrol the rim</dd>
+              </div>
             </dl>
           </section>
         </aside>
@@ -406,7 +422,7 @@
             title="Godot Engine license"
             >GODOT ENGINE</a
           >
-          <b>/</b> V1.1</span
+          <b>/</b> V1.2</span
         >
       </footer>
     </main>

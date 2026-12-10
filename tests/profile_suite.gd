@@ -16,16 +16,18 @@ func run_all(check: Callable) -> void:
 	var p := Profile.new()
 	p.restore(dest, old)
 	check.call(p.mode == "wake" and p.muted and p.best == {"trace": 150, "wake": 0}, "import v1 mute preference and classic high score without giving duel points")
-	check.call(p.records.trace == [record] and p.records.wake.is_empty(), "classic records stay in Free Trace")
+	check.call(p.records.trace == [record] and p.records.wake.is_empty() and not p.chase, "classic records stay in Free Trace; existing profiles default to overhead")
 	f.load(old)
 	check.call(not f.has_section_key("cabinet", "version") and FileAccess.file_exists(dest), "native migration does not change the old profile")
 	for i in 7: p.add_run(60 + i, 1, 18, i)
 	p.mode = "trace"
+	p.chase = true
 	p.save(dest)
 	var again := Profile.new()
 	again.restore(dest, old)
 	again.restore(dest, old)
 	check.call(again.best == {"trace": 150, "wake": 66} and again.mode == "trace" and again.muted, "mode-specific high scores and selected mode round-trip")
+	check.call(again.chase, "camera preference round-trips independently of the mode or its ledger")
 	check.call(again.records.trace == [record] and again.records.wake.size() == 5 and again.records.wake[0].banks == 6 and again.records.wake[4].score == 62, "keep separate top fives, no duplicates on reload")
 	var web := Profile.new()
 	web.restore(old) # Existing user:// mount: update the schema in place.
